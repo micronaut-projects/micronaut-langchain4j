@@ -33,6 +33,7 @@ import java.net.URLClassLoader;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -81,6 +82,42 @@ class AgenticReloadTest {
         }
         """;
 
+    private static final String TOOLS = """
+        package example;
+
+        import dev.langchain4j.agent.tool.Tool;
+        import jakarta.inject.Singleton;
+
+        @Singleton
+        public class Clock {
+            @Tool("The time")
+            public String time() {
+                return "noon";
+            }
+        }
+        """;
+
+    private static final String REGISTRIES = """
+        package example;
+
+        import io.micronaut.context.event.BeanCreatedEvent;
+        import io.micronaut.context.event.BeanCreatedEventListener;
+        import io.micronaut.langchain4j.agentic.AgentRegistry;
+        import jakarta.inject.Singleton;
+        import java.util.concurrent.atomic.AtomicInteger;
+
+        @Singleton
+        public class Registries implements BeanCreatedEventListener<AgentRegistry> {
+            public static final AtomicInteger CREATED = new AtomicInteger();
+
+            @Override
+            public AgentRegistry onCreated(BeanCreatedEvent<AgentRegistry> event) {
+                CREATED.incrementAndGet();
+                return event.getBean();
+            }
+        }
+        """;
+
     @TempDir
     Path project;
 
@@ -110,6 +147,24 @@ class AgenticReloadTest {
 
             assertEquals(1, harness.generation(), "the application did not restart");
             assertNotSame(registry, harness.context().getBean(AgentRegistry.class), "the agents it built are dropped");
+            assertTrue(ask(harness.context()).contains("one"));
+        }
+    }
+
+    @Test
+    void aClassLoaderRetiredInPlaceBuildsTheAgentsOnceBesideToolsAndAiServices() throws ReflectiveOperationException {
+        try (ReloadHarness harness = started()) {
+            harness.source("example.Clock", TOOLS);
+            harness.source("example.Registries", REGISTRIES);
+            harness.reload();
+            ask(harness.context());
+            AtomicInteger created = (AtomicInteger) Class.forName("example.Registries", true, harness.context().getClassLoader())
+                .getField("CREATED").get(null);
+            int before = created.get();
+
+            retireLoaderInPlace(harness.context());
+
+            assertEquals(before + 1, created.get(), "the agent registry is created again once");
             assertTrue(ask(harness.context()).contains("one"));
         }
     }

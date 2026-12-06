@@ -68,7 +68,8 @@ import java.util.Set;
  *     with the current tools. The beans that received the interceptor, the AI services themselves and the beans that
  *     received them, are created again on top of it.</li>
  *     <li>A class change applied in place that retires a class loader does the same, when there are tools or AI
- *     services: what was built holds instances of the retired classes.</li>
+ *     services: what was built holds instances of the retired classes. The modules that build their own services on
+ *     top ({@link DevelopmentServicesRebuild}) rebuild them then, once, whether or not there are any.</li>
  *     <li>A change of the file an in-memory embedding store is read from
  *     ({@code langchain4j.in-memory.embedding-stores.*.path}) recreates that store, and the AI services, which hold the
  *     retrievers built on it.</li>
@@ -124,11 +125,20 @@ final class DevelopmentAiServicesReloader {
         }
         boolean tools = context.recreate(ToolRegistry.class, null);
         boolean interceptor = context.recreate(AiServiceInterceptor.class, null);
-        for (DevelopmentServicesRebuild rebuild : context.getBeansOfType(DevelopmentServicesRebuild.class)) {
-            rebuild.rebuild(context);
-        }
+        rebuildOthers(context);
         if (LOG.isDebugEnabled()) {
             LOG.debug("Rebuilding the AI services, since {}: tool registry recreated {}, interceptor recreated {}", reason, tools, interceptor);
+        }
+    }
+
+    /**
+     * Builds again what the modules on top of this one built.
+     *
+     * @param context The context
+     */
+    private static void rebuildOthers(WatchableBeanContext context) {
+        for (DevelopmentServicesRebuild rebuild : context.getBeansOfType(DevelopmentServicesRebuild.class)) {
+            rebuild.rebuild(context);
         }
     }
 
@@ -323,6 +333,9 @@ final class DevelopmentAiServicesReloader {
             }
             if (anyTools || anyServices) {
                 rebuildServices("a reload retired a class loader");
+            } else if (beanContext instanceof WatchableBeanContext context) {
+                // the services the modules on top build hold the retired classes too: they are rebuilt here only, once
+                rebuildOthers(context);
             }
         }
 
