@@ -75,8 +75,8 @@ import javax.lang.model.element.Modifier;
  */
 @Internal
 public class Langchain4jConfigVisitor implements TypeElementVisitor<Lang4jConfig, Object> {
-    private static final String LISTENERS = "listeners";
     public static final String CONFIG_PREFIX = "langchain4j.";
+    private static final String LISTENERS = "listeners";
     private static final Map<String, String> MODEL_NAME_MAPPINGS = Map.of(
         "ChatLanguageModel", "ChatModel",
         "StreamingChatLanguageModel", "StreamingChatModel"
