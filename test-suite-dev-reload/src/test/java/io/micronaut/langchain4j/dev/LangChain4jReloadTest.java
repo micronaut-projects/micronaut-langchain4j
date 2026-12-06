@@ -22,6 +22,7 @@ import dev.langchain4j.store.embedding.EmbeddingSearchRequest;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore;
 import io.micronaut.context.ApplicationContext;
+import io.micronaut.context.BeanWatchNotifier;
 import io.micronaut.context.reload.ClassChange;
 import io.micronaut.context.reload.ClassChangeEvent;
 import io.micronaut.context.reload.ReloadStrategy;
@@ -30,6 +31,7 @@ import io.micronaut.dev.tck.ReloadTck;
 import io.micronaut.inject.qualifiers.Qualifiers;
 import io.micronaut.langchain4j.interceptor.AiServiceInterceptor;
 import io.micronaut.langchain4j.testutils.OllamaUtils;
+import io.micronaut.langchain4j.tools.ToolRegistry;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -218,6 +220,32 @@ class LangChain4jReloadTest {
     }
 
     @Test
+    void aToolOrAiServiceDefinitionReplacedInPlaceRebuildsTheAiServices() {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            harness.property("test.chat-model", "scripted");
+            harness.source("example.Answers", TOOLS.formatted("first"));
+            harness.source("example.Assistant", ASSISTANT.formatted("\"system one\""));
+            harness.start();
+            assertEquals("first|system one", chat(harness.context(), "question"));
+            ToolRegistry tools = harness.context().getBean(ToolRegistry.class);
+            AiServiceInterceptor interceptor = harness.context().getBean(AiServiceInterceptor.class);
+
+            replaceDefinitionInPlace(harness.context(), "example.Answers");
+
+            assertNotSame(tools, harness.context().getBean(ToolRegistry.class), "the tool registry is recreated");
+            assertNotSame(interceptor, harness.context().getBean(AiServiceInterceptor.class), "the services it built are dropped");
+            assertEquals("first|system one", chat(harness.context(), "question"));
+            interceptor = harness.context().getBean(AiServiceInterceptor.class);
+
+            replaceDefinitionInPlace(harness.context(), "example.Assistant");
+
+            assertNotSame(interceptor, harness.context().getBean(AiServiceInterceptor.class), "the AI services are built again");
+            assertEquals("first|system one", chat(harness.context(), "question"));
+            assertEquals(1, harness.generation(), "the application did not restart");
+        }
+    }
+
+    @Test
     void aChangedStoreFileRecreatesTheInMemoryEmbeddingStore() {
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
             harness.property("langchain4j.in-memory.embedding-stores.docs.path", "classpath:stores/docs.json");
@@ -284,6 +312,15 @@ class LangChain4jReloadTest {
         } catch (java.io.IOException e) {
             throw new AssertionError(e);
         }
+    }
+
+    /**
+     * Tells the watches that the definition of a bean was replaced in place, as the development runtime does after it
+     * swaps the definitions of a reload.
+     */
+    static void replaceDefinitionInPlace(ApplicationContext context, String className) {
+        var definition = context.getBeanDefinition(type(context, className));
+        ((BeanWatchNotifier) context).notifyDefinitionChange(List.of(definition), List.of(definition));
     }
 
     private static String chat(ApplicationContext context, String message) {

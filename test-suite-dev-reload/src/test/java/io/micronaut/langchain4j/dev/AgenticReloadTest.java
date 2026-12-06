@@ -152,6 +152,20 @@ class AgenticReloadTest {
     }
 
     @Test
+    void anAgenticServiceDefinitionReplacedInPlaceBuildsTheAgentAgain() {
+        try (ReloadHarness harness = started()) {
+            ask(harness.context());
+            Object registry = harness.context().getBean(AgentRegistry.class);
+
+            LangChain4jReloadTest.replaceDefinitionInPlace(harness.context(), "example.Expert");
+
+            assertEquals(1, harness.generation(), "the application did not restart");
+            assertNotSame(registry, harness.context().getBean(AgentRegistry.class), "the agents it built are dropped");
+            assertTrue(ask(harness.context()).contains("one"));
+        }
+    }
+
+    @Test
     void aClassLoaderRetiredInPlaceBuildsTheAgentsOnceBesideToolsAndAiServices() throws ReflectiveOperationException {
         try (ReloadHarness harness = started()) {
             harness.source("example.Clock", TOOLS);
