@@ -69,6 +69,7 @@ include("test-suite-python")
 include("test-suite-graal")
 include("test-suite-mcp")
 include("test-suite-utils")
+include("test-suite-dev-reload")
 
 val micronautVersion = providers.gradleProperty("micronautVersion")
 
