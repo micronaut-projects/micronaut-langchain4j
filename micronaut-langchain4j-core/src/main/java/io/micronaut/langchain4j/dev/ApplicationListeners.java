@@ -214,22 +214,25 @@ final class ApplicationListeners {
     }
 
     /**
-     * The definitions an argument of a bean resolves to: those of the qualifier the argument declares, and only those, or
-     * else, but for {@code @Parameter}, which the context resolves with the qualifier of the bean it creates: for a
+     * The definitions an argument of a bean resolves to: those of the qualifier the argument declares, and only those;
+     * for {@code @Parameter}, which the context resolves with the qualifier of the bean it creates, or with a value of
+     * it, such as the name of an {@code @EachProperty} configuration, those of that qualifier, and only those; for a
      * collection, an array or a map, which receive every bean of their type, every one of its type, whatever the
-     * qualifier of the bean that receives it, and otherwise those of that qualifier. A map bean, which a map receives
+     * qualifier of the bean that receives it; and otherwise those of that qualifier. A map bean, which a map receives
      * as it is in place of the beans of its values, is included too: the beans are looked up by class, not by the type
      * arguments of the map, so that the beans of its values are not left out.
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private List<BeanDefinition<?>> resolve(Argument<?> argument, Class<?> type, BeanDefinition<?> receiver) {
         boolean parameter = argument.getAnnotationMetadata().hasAnnotation(Parameter.class);
-        Qualifier<?> declared = parameter ? null : Qualifiers.forArgument(argument);
+        Qualifier<?> declared = parameter ? receiver.getDeclaredQualifier() : Qualifiers.forArgument(argument);
         List<BeanDefinition<?>> resolved = new ArrayList<>();
         if (declared != null) {
             resolved.addAll(qualified(type, declared));
+        } else if (receivesEvery(argument)) {
+            resolved.addAll(beanContext.getBeanDefinitions(type));
         } else {
-            resolved.addAll(receivesEvery(argument) && !parameter ? beanContext.getBeanDefinitions(type) : candidates(type, receiver.getDeclaredQualifier()));
+            resolved.addAll(candidates(type, receiver.getDeclaredQualifier()));
         }
         if (Map.class.isAssignableFrom(argument.getType())) {
             resolved.addAll(declared == null
