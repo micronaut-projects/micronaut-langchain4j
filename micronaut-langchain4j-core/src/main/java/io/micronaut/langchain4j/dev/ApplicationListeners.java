@@ -19,6 +19,7 @@ import io.micronaut.context.BeanContext;
 import io.micronaut.context.BeanDependencyGraph;
 import io.micronaut.context.ConfigurableBeanContext;
 import io.micronaut.context.Qualifier;
+import io.micronaut.context.annotation.Parameter;
 import io.micronaut.context.event.BeanCreatedEventListener;
 import io.micronaut.context.event.BeanInitializedEventListener;
 import io.micronaut.core.annotation.Internal;
@@ -213,19 +214,32 @@ final class ApplicationListeners {
     }
 
     /**
-     * The definitions an argument of a bean resolves to: those of the qualifier the argument declares, and only those, or
-     * else, for a collection, an array or a map, which receive every bean of their type, every one of its type, whatever
-     * the qualifier of the bean that receives it, and otherwise those of that qualifier.
+     * The definitions an argument of a bean resolves to: those of the qualifier the argument declares, and only those;
+     * for {@code @Parameter}, which the context resolves with the qualifier of the bean it creates, or with a value of
+     * it, such as the name of an {@code @EachProperty} configuration, those of that qualifier, and only those; for a
+     * collection, an array or a map, which receive every bean of their type, every one of its type, whatever the
+     * qualifier of the bean that receives it; and otherwise those of that qualifier. A map bean, which a map receives
+     * as it is in place of the beans of its values, is included too: the beans are looked up by class, not by the type
+     * arguments of the map, so that the beans of its values are not left out.
      */
-    private Collection<? extends BeanDefinition<?>> resolve(Argument<?> argument, Class<?> type, BeanDefinition<?> receiver) {
-        Qualifier<?> declared = Qualifiers.forArgument(argument);
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private List<BeanDefinition<?>> resolve(Argument<?> argument, Class<?> type, BeanDefinition<?> receiver) {
+        boolean parameter = argument.getAnnotationMetadata().hasAnnotation(Parameter.class);
+        Qualifier<?> declared = parameter ? receiver.getDeclaredQualifier() : Qualifiers.forArgument(argument);
+        List<BeanDefinition<?>> resolved = new ArrayList<>();
         if (declared != null) {
-            return qualified(type, declared);
+            resolved.addAll(qualified(type, declared));
+        } else if (receivesEvery(argument)) {
+            resolved.addAll(beanContext.getBeanDefinitions(type));
+        } else {
+            resolved.addAll(candidates(type, receiver.getDeclaredQualifier()));
         }
-        if (receivesEvery(argument)) {
-            return beanContext.getBeanDefinitions(type);
+        if (Map.class.isAssignableFrom(argument.getType())) {
+            resolved.addAll(declared == null
+                ? beanContext.getBeanDefinitions((Argument) argument)
+                : beanContext.getBeanDefinitions((Argument) argument, (Qualifier) declared));
         }
-        return candidates(type, receiver.getDeclaredQualifier());
+        return resolved;
     }
 
     /**
