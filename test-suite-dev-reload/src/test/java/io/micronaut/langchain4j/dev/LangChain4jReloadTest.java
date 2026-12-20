@@ -312,6 +312,7 @@ class LangChain4jReloadTest {
 
             harness.resource("prompts/system.txt", "prompt two");
             harness.reload();
+            assertEquals(1, harness.generation(), "the running generation reads the edited prompt");
             assertEquals("first|prompt two", chat(harness.context(), "question"));
         }
     }
