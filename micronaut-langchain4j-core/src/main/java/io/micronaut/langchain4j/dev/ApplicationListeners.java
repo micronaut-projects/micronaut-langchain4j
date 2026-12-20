@@ -19,11 +19,13 @@ import io.micronaut.context.BeanContext;
 import io.micronaut.context.BeanDependencyGraph;
 import io.micronaut.context.ConfigurableBeanContext;
 import io.micronaut.context.Qualifier;
+import io.micronaut.context.annotation.EachBean;
 import io.micronaut.context.annotation.Parameter;
 import io.micronaut.context.annotation.Property;
 import io.micronaut.context.annotation.Value;
 import io.micronaut.context.event.BeanCreatedEventListener;
 import io.micronaut.context.event.BeanInitializedEventListener;
+import io.micronaut.context.exceptions.NonUniqueBeanException;
 import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
@@ -42,6 +44,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 /**
  * The listeners of the application that customize beans as the context creates or initializes them. What such a
@@ -122,7 +125,7 @@ final class ApplicationListeners {
     List<BeanDefinition<?>> received(BeanDefinition<?> definition) {
         List<BeanDefinition<?>> received = new ArrayList<>();
         for (Argument<?> argument : injected(definition)) {
-            for (BeanDefinition<?> candidate : resolve(argument, injectedType(argument), definition)) {
+            for (BeanDefinition<?> candidate : resolve(argument, definition)) {
                 if (!isOfApplication(candidate)) {
                     received.add(candidate);
                 }
@@ -191,7 +194,7 @@ final class ApplicationListeners {
             for (Argument<?> argument : injected(receiver)) {
                 Class<?> type = injectedType(argument);
                 types.add(type);
-                for (BeanDefinition<?> candidate : resolve(argument, type, receiver)) {
+                for (BeanDefinition<?> candidate : resolve(argument, receiver)) {
                     if (visited.add(candidate)) {
                         types.add(candidate.getBeanType());
                         pending.add(candidate);
@@ -243,48 +246,101 @@ final class ApplicationListeners {
     }
 
     /**
-     * The definitions an argument of a bean resolves to: those of the qualifier the argument declares, and only those;
-     * for {@code @Parameter}, which the context resolves with the qualifier of the bean it creates, or with a value of
-     * it, such as the name of an {@code @EachProperty} configuration, those of that qualifier, and only those; for a
-     * collection, an array or a map, which receive every bean of their type, every one of its type, whatever the
-     * qualifier of the bean that receives it; and otherwise those of that qualifier. A map bean, which a map receives
-     * as it is in place of the beans of its values, is included too: the beans are looked up by class, not by the type
-     * arguments of the map, so that the beans of its values are not left out.
+     * The definitions of the beans an argument of a bean receives, selected as the context selects them as it injects
+     * the argument, with the qualifier the argument declares, or, for {@code @Parameter}, that of the bean it creates:
+     * the bean an {@code @EachBean} bean is made for, of its own qualifier; the one bean the context selects for any
+     * other, a primary bean for instance; every bean of the full type of the elements of a collection or an array, type
+     * arguments included; and for a map, the map bean the context injects as it is, or else every bean of the type of
+     * its values. The name or index an {@code @EachProperty} or {@code @EachBean} bean receives as a {@code @Parameter}
+     * is not a bean.
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private List<BeanDefinition<?>> resolve(Argument<?> argument, Class<?> type, BeanDefinition<?> receiver) {
-        boolean parameter = argument.getAnnotationMetadata().hasAnnotation(Parameter.class);
-        Qualifier<?> declared = parameter ? receiver.getDeclaredQualifier() : Qualifiers.forArgument(argument);
-        List<BeanDefinition<?>> resolved = new ArrayList<>();
-        if (declared != null) {
-            resolved.addAll(qualified(type, declared));
-        } else if (receivesEvery(argument)) {
-            resolved.addAll(beanContext.getBeanDefinitions(type));
+    private Collection<? extends BeanDefinition<?>> resolve(Argument<?> argument, BeanDefinition<?> receiver) {
+        Qualifier qualifier;
+        if (argument.getAnnotationMetadata().hasAnnotation(Parameter.class)) {
+            if (isIteratedBy(argument, receiver)) {
+                return iterated(argument.getType(), receiver.getDeclaredQualifier());
+            }
+            if (isFromConfigurationPath(argument)) {
+                return List.of();
+            }
+            qualifier = receiver.getDeclaredQualifier();
         } else {
-            resolved.addAll(candidates(type, receiver.getDeclaredQualifier()));
+            qualifier = Qualifiers.forArgument(argument);
+            if (qualifier == null && isIteratedBy(argument, receiver)) {
+                return iterated(argument.getType(), receiver.getDeclaredQualifier());
+            }
         }
-        if (Map.class.isAssignableFrom(argument.getType())) {
-            resolved.addAll(declared == null
-                ? beanContext.getBeanDefinitions((Argument) argument)
-                : beanContext.getBeanDefinitions((Argument) argument, (Qualifier) declared));
+        Class<?> type = argument.getType();
+        Class<?> element = injectedType(argument);
+        if (qualifier == null && isInnerConfiguration(element, receiver)) {
+            return iterated(element, receiver.getDeclaredQualifier());
         }
-        return resolved;
+        if (argument.isArray()) {
+            Argument<?> component = argument.getFirstTypeVariable()
+                .filter(parameter -> parameter.getType() == element)
+                .orElse((Argument) Argument.of(element));
+            return beanContext.getBeanDefinitions((Argument) component, qualifier);
+        }
+        if (isJdkContainer(type, Map.class) && argument.getTypeParameters().length == 2) {
+            return mapSources(argument, qualifier);
+        }
+        if ((isJdkContainer(type, Collection.class) || isJdkContainer(type, Stream.class)) && argument.getTypeParameters().length == 1) {
+            return beanContext.getBeanDefinitions((Argument) argument.getTypeParameters()[0], qualifier);
+        }
+        if (type == Iterable.class && argument.getTypeParameters().length == 1) {
+            // whether the context collects the beans of the elements or injects an iterable bean, both are followed
+            List<BeanDefinition<?>> either = new ArrayList<>(selected(argument, qualifier));
+            either.addAll(beanContext.getBeanDefinitions((Argument) argument.getTypeParameters()[0], qualifier));
+            return either;
+        }
+        return selected(argument.isWrapperType() ? argument.getWrappedType() : argument, qualifier);
     }
 
     /**
-     * Whether an argument receives every bean of its type: a collection, an array or a map does.
+     * Whether a configuration receives a configuration nested in it, which the context resolves with the qualifier of
+     * the path of the configuration that receives it, such as its name.
      */
-    private static boolean receivesEvery(Argument<?> argument) {
-        return argument.isArray() || Iterable.class.isAssignableFrom(argument.getType()) || Map.class.isAssignableFrom(argument.getType());
+    private boolean isInnerConfiguration(Class<?> type, BeanDefinition<?> receiver) {
+        Class<?> enclosing = type.getEnclosingClass();
+        return receiver.isConfigurationProperties() && enclosing != null && enclosing.isAssignableFrom(receiver.getBeanType())
+            && beanContext.getBeanDefinitions(type).stream().anyMatch(BeanDefinition::isConfigurationProperties);
     }
 
     /**
-     * The definitions an argument resolves to: those of the qualifier of the bean that receives it, or every one of its
-     * type when none has that qualifier, such as a configuration all the beans of a provider share.
+     * Whether a type is a container of the JDK the context collects beans into, such as a list, a set or a map, rather
+     * than a bean of its own, as a container of the application is.
      */
-    private Collection<? extends BeanDefinition<?>> candidates(Class<?> type, @Nullable Qualifier<?> qualifier) {
+    private static boolean isJdkContainer(Class<?> type, Class<?> container) {
+        return container.isAssignableFrom(type) && type.getPackageName().startsWith("java.");
+    }
+
+    /**
+     * Whether a {@code @Parameter} argument receives a value of the path of the configuration the bean is made for,
+     * rather than a bean: its name, as a string or an enum, or its index, as a number.
+     */
+    private static boolean isFromConfigurationPath(Argument<?> argument) {
+        Class<?> type = argument.getWrapperType();
+        return CharSequence.class.isAssignableFrom(type) || Enum.class.isAssignableFrom(type) || Number.class.isAssignableFrom(type);
+    }
+
+    /**
+     * Whether an argument receives the bean an {@code @EachBean} bean is made for.
+     */
+    private static boolean isIteratedBy(Argument<?> argument, BeanDefinition<?> receiver) {
+        return receiver.getAnnotationMetadata().classValue(EachBean.class)
+            .filter(iterated -> iterated == argument.getType())
+            .isPresent();
+    }
+
+    /**
+     * The definitions of the bean an {@code @EachBean} bean is made for: those of its qualifier, or every one of the type
+     * when none has it.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private Collection<? extends BeanDefinition<?>> iterated(Class<?> type, @Nullable Qualifier<?> qualifier) {
         if (qualifier != null) {
-            Collection<? extends BeanDefinition<?>> qualified = qualified(type, qualifier);
+            Collection<? extends BeanDefinition<?>> qualified = beanContext.getBeanDefinitions((Class) type, (Qualifier) qualifier);
             if (!qualified.isEmpty()) {
                 return qualified;
             }
@@ -292,9 +348,39 @@ final class ApplicationListeners {
         return beanContext.getBeanDefinitions(type);
     }
 
+    /**
+     * The definition of the one bean the context selects for an argument, or every candidate when it cannot select one,
+     * as it would not inject the argument either.
+     */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private Collection<? extends BeanDefinition<?>> qualified(Class<?> type, Qualifier<?> qualifier) {
-        return beanContext.getBeanDefinitions((Class) type, (Qualifier) qualifier);
+    private Collection<? extends BeanDefinition<?>> selected(Argument<?> argument, @Nullable Qualifier qualifier) {
+        try {
+            BeanDefinition<?> found = (BeanDefinition<?>) beanContext.findBeanDefinition((Argument) argument, qualifier).orElse(null);
+            return found == null ? List.of() : List.of(found);
+        } catch (NonUniqueBeanException e) {
+            return beanContext.getBeanDefinitions((Argument) argument, qualifier);
+        }
+    }
+
+    /**
+     * What a map receives: a map bean, such as one a factory supplies, which the context injects as it is, of the type
+     * of the map when its keys are not the names of beans, or else keyed by the names; or else every bean of the type
+     * of its values.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private Collection<? extends BeanDefinition<?>> mapSources(Argument<?> argument, @Nullable Qualifier qualifier) {
+        Argument<?>[] parameters = argument.getTypeParameters();
+        if (!parameters[0].getType().isAssignableFrom(String.class)) {
+            Collection<? extends BeanDefinition<?>> supplied = selected(argument, qualifier);
+            if (!supplied.isEmpty()) {
+                return supplied;
+            }
+        }
+        Collection<? extends BeanDefinition<?>> supplied = selected(Argument.mapOf(Argument.STRING, parameters[1]), qualifier);
+        if (!supplied.isEmpty()) {
+            return supplied;
+        }
+        return beanContext.getBeanDefinitions((Argument) parameters[1], qualifier);
     }
 
     /**

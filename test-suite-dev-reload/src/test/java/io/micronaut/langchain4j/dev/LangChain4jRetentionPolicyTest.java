@@ -18,9 +18,11 @@ package io.micronaut.langchain4j.dev;
 import dev.langchain4j.model.chat.ChatModel;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.BeanRegistration;
+import io.micronaut.context.Qualifier;
 import io.micronaut.context.reload.BeanRetentionPolicy.Decision;
 import io.micronaut.inject.BeanIdentifier;
 import io.micronaut.inject.qualifiers.Qualifiers;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -128,6 +130,77 @@ class LangChain4jRetentionPolicyTest {
     }
 
     @Test
+    void withoutRecordedDependenciesTheBeanTheContextSelectsForAnUnqualifiedArgumentIsFollowed() {
+        Map<String, Object> properties = new HashMap<>();
+        properties.put("test.primary-http-client", "true");
+        properties.put("langchain4j.ollama.chat-models.other.model-name", "test");
+        properties.put("langchain4j.ollama.base-url", "http://localhost:11434");
+        properties.put("langchain4j.ollama.model-name", "test");
+        try (ApplicationContext context = ApplicationContext.builder().properties(properties).start()) {
+            BeanRegistration<?> named = context.findBeanRegistration(context.getBean(ChatModel.class, Qualifiers.byName("other"))).orElseThrow();
+            // the configuration of the model receives the primary builder, not the one of its name
+            assertEquals(Decision.ABSTAIN,
+                new LangChain4jRetentionPolicy(context, type -> type == InjectionPointModels.NamedHttpClientBuilderFactory.class).decide(named),
+                "a builder of the model's name that the configuration does not receive leaves the model to the context");
+            assertEquals(Decision.REFUSE,
+                new LangChain4jRetentionPolicy(context, type -> type == InjectionPointModels.PrimaryHttpClientBuilderFactory.class).decide(named),
+                "the primary builder of the application keeps the model from being retained");
+        }
+    }
+
+    @Test
+    void theNameAnEachPropertyBeanReceivesIsNotABean() {
+        try (ApplicationContext context = ApplicationContext.builder().properties(Map.of("test.named-things.other.enabled", "true")).start()) {
+            BeanRegistration<?> made = registration(context, InjectionPointModels.Made.class, Qualifiers.byName("other"));
+            assertEquals(Decision.ABSTAIN,
+                new LangChain4jRetentionPolicy(context, type -> type == InjectionPointModels.NamedStrings.class).decide(made),
+                "a string of the application of the same name leaves the bean to the context");
+        }
+    }
+
+    @Test
+    void aMapAFactorySuppliesIsFollowedInPlaceOfTheBeansOfItsValues() {
+        try (ApplicationContext context = ApplicationContext.builder().properties(Map.of("test.keyed-customizers", "true", "test.standalone-customizer", "true")).start()) {
+            BeanRegistration<?> made = registration(context, InjectionPointModels.Made.class, null);
+            assertEquals("[FIRST]", ((InjectionPointModels.Made) made.bean()).description());
+            assertEquals(Decision.ABSTAIN,
+                new LangChain4jRetentionPolicy(context, type -> type == InjectionPointModels.StandaloneCustomizer.class).decide(made),
+                "a customizer of the application outside the map leaves the bean to the context");
+            assertEquals(Decision.REFUSE,
+                new LangChain4jRetentionPolicy(context, type -> type == InjectionPointModels.KeyedCustomizers.class).decide(made),
+                "the map the application supplies keeps the bean from being retained");
+        }
+    }
+
+    @Test
+    void aMapOfNamesAFactorySuppliesIsFollowedInPlaceOfTheBeansOfItsValues() {
+        try (ApplicationContext context = ApplicationContext.builder().properties(Map.of("test.named-customizers", "true", "test.standalone-customizer", "true")).start()) {
+            BeanRegistration<?> made = registration(context, InjectionPointModels.Made.class, null);
+            assertEquals("[first]", ((InjectionPointModels.Made) made.bean()).description());
+            assertEquals(Decision.ABSTAIN,
+                new LangChain4jRetentionPolicy(context, type -> type == InjectionPointModels.StandaloneCustomizer.class).decide(made),
+                "a customizer of the application outside the map leaves the bean to the context");
+            assertEquals(Decision.REFUSE,
+                new LangChain4jRetentionPolicy(context, type -> type == InjectionPointModels.NamedCustomizers.class).decide(made),
+                "the map the application supplies keeps the bean from being retained");
+        }
+    }
+
+    @Test
+    void theElementsOfACollectionAreFollowedWithTheirTypeArguments() {
+        try (ApplicationContext context = ApplicationContext.builder().properties(Map.of("test.typed-customizers", "true")).start()) {
+            BeanRegistration<?> made = registration(context, InjectionPointModels.Made.class, null);
+            assertEquals("1", ((InjectionPointModels.Made) made.bean()).description());
+            assertEquals(Decision.ABSTAIN,
+                new LangChain4jRetentionPolicy(context, type -> type == InjectionPointModels.ForBar.class).decide(made),
+                "a customizer of the application of another type argument leaves the bean to the context");
+            assertEquals(Decision.REFUSE,
+                new LangChain4jRetentionPolicy(context, type -> type == InjectionPointModels.ForFoo.class).decide(made),
+                "a customizer of the application in the list keeps the bean from being retained");
+        }
+    }
+
+    @Test
     void aBeanThisModuleDoesNotRetainIsLeftToTheOtherPolicies() {
         try (ApplicationContext context = context(Map.of("test.http-client", "jdk"))) {
             LangChain4jRetentionPolicy policy = new LangChain4jRetentionPolicy(context, type -> true);
@@ -149,5 +222,9 @@ class LangChain4jRetentionPolicyTest {
 
     private static BeanRegistration<?> registration(ApplicationContext context) {
         return context.findBeanRegistration(context.getBean(ChatModel.class)).orElseThrow();
+    }
+
+    private static <T> BeanRegistration<?> registration(ApplicationContext context, Class<T> type, @Nullable Qualifier<T> qualifier) {
+        return context.findBeanRegistration(context.getBean(type, qualifier)).orElseThrow();
     }
 }
