@@ -15,7 +15,8 @@
  */
 /**
  * Development mode support: what survives a restart of the application, and what is rebuilt when its classes or
- * resources change. Nothing here is loaded outside development mode.
+ * resources change. Nothing here is loaded outside development mode, but for the marker the generated model factories
+ * carry and a context configurer that reads a flag as a context starts.
  */
 @NullMarked
 package io.micronaut.langchain4j.dev;

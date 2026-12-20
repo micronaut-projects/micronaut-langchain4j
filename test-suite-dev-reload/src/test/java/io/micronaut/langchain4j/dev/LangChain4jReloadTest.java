@@ -22,6 +22,8 @@ import dev.langchain4j.store.embedding.EmbeddingSearchRequest;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.langchain4j.store.embedding.inmemory.InMemoryEmbeddingStore;
 import io.micronaut.context.ApplicationContext;
+import io.micronaut.context.BeanWatchNotifier;
+import io.micronaut.context.WatchableBeanContext;
 import io.micronaut.context.reload.ClassChange;
 import io.micronaut.context.reload.ClassChangeEvent;
 import io.micronaut.context.reload.ReloadStrategy;
@@ -30,7 +32,7 @@ import io.micronaut.dev.tck.ReloadTck;
 import io.micronaut.inject.qualifiers.Qualifiers;
 import io.micronaut.langchain4j.interceptor.AiServiceInterceptor;
 import io.micronaut.langchain4j.testutils.OllamaUtils;
-import org.junit.jupiter.api.BeforeAll;
+import io.micronaut.langchain4j.tools.ToolRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -41,11 +43,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -82,6 +86,109 @@ class LangChain4jReloadTest {
         }
         """;
 
+    /**
+     * A tool each instance of which answers differently, so that a test sees which instance an AI service calls.
+     */
+    private static final String INSTANCE_TOOLS = """
+        package example;
+
+        import dev.langchain4j.agent.tool.Tool;
+        import jakarta.inject.Singleton;
+        import java.util.concurrent.atomic.AtomicInteger;
+
+        @Singleton
+        public class Answers {
+            private static final AtomicInteger INSTANCES = new AtomicInteger();
+            private final String answer = "instance " + INSTANCES.incrementAndGet();
+
+            @Tool("Answers the question")
+            public String answer() {
+                return answer;
+            }
+        }
+        """;
+
+    /**
+     * A listener of the application that customizes the builder of the Ollama chat model, and counts it.
+     */
+    private static final String BUILDER_LISTENER = """
+        package example;
+
+        import dev.langchain4j.model.chat.listener.ChatModelListener;
+        import dev.langchain4j.model.ollama.OllamaChatModel;
+        import io.micronaut.context.event.BeanCreatedEvent;
+        import io.micronaut.context.event.BeanCreatedEventListener;
+        import jakarta.inject.Singleton;
+        import java.util.List;
+        import java.util.concurrent.atomic.AtomicInteger;
+
+        @Singleton
+        public class BuilderListener implements BeanCreatedEventListener<OllamaChatModel.OllamaChatModelBuilder> {
+            public static final AtomicInteger CUSTOMIZED = new AtomicInteger();
+
+            @Override
+            public OllamaChatModel.OllamaChatModelBuilder onCreated(BeanCreatedEvent<OllamaChatModel.OllamaChatModelBuilder> event) {
+                CUSTOMIZED.incrementAndGet();
+                return event.getBean().listeners(List.of(new ChatModelListener() { }));
+            }
+        }
+        """;
+
+    private static final String MODEL_DECORATOR = """
+        package example;
+
+        import dev.langchain4j.model.chat.ChatModel;
+        import dev.langchain4j.model.chat.request.ChatRequest;
+        import dev.langchain4j.model.chat.response.ChatResponse;
+        import io.micronaut.context.event.BeanCreatedEvent;
+        import io.micronaut.context.event.BeanCreatedEventListener;
+        import jakarta.inject.Singleton;
+
+        @Singleton
+        public class ModelDecorator implements BeanCreatedEventListener<ChatModel> {
+            @Override
+            public ChatModel onCreated(BeanCreatedEvent<ChatModel> event) {
+                return new Decorated(event.getBean());
+            }
+
+            public record Decorated(ChatModel delegate) implements ChatModel {
+                @Override
+                public ChatResponse chat(ChatRequest request) {
+                    return delegate.chat(request);
+                }
+            }
+        }
+        """;
+
+    private static final String FAILING = """
+        package example;
+
+        import io.micronaut.context.annotation.Context;
+
+        @Context
+        public class Failing {
+            public Failing() {
+                throw new IllegalStateException("this generation does not start");
+            }
+        }
+        """;
+
+    private static final String FAILING_ON_STARTUP = """
+        package example;
+
+        import io.micronaut.context.event.ApplicationEventListener;
+        import io.micronaut.context.event.StartupEvent;
+        import jakarta.inject.Singleton;
+
+        @Singleton
+        public class FailingOnStartup implements ApplicationEventListener<StartupEvent> {
+            @Override
+            public void onApplicationEvent(StartupEvent event) {
+                throw new IllegalStateException("this generation does not start");
+            }
+        }
+        """;
+
     private static final String ASSISTANT = """
         package example;
 
@@ -100,9 +207,21 @@ class LangChain4jReloadTest {
     @TempDir
     Path project;
 
-    @BeforeAll
-    static void startOllama() throws Exception {
-        ollamaBaseUrl = OllamaUtils.ollamaContainerBaseUrl();
+    /**
+     * The base URL of Ollama, started on the first test that calls it: the other tests need neither Docker nor a model.
+     */
+    private static synchronized String ollamaBaseUrl() {
+        if (ollamaBaseUrl == null) {
+            try {
+                ollamaBaseUrl = OllamaUtils.ollamaContainerBaseUrl();
+            } catch (java.io.IOException e) {
+                throw new AssertionError("Cannot start Ollama", e);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AssertionError("Interrupted while starting Ollama", e);
+            }
+        }
+        return ollamaBaseUrl;
     }
 
     @Test
@@ -193,6 +312,7 @@ class LangChain4jReloadTest {
 
             harness.resource("prompts/system.txt", "prompt two");
             harness.reload();
+            assertEquals(1, harness.generation(), "the running generation reads the edited prompt");
             assertEquals("first|prompt two", chat(harness.context(), "question"));
         }
     }
@@ -218,6 +338,36 @@ class LangChain4jReloadTest {
     }
 
     @Test
+    void aToolOrAiServiceDefinitionReplacedInPlaceRebuildsTheAiServices() {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            harness.property("test.chat-model", "scripted");
+            harness.source("example.Answers", INSTANCE_TOOLS);
+            harness.source("example.Assistant", ASSISTANT.formatted("\"system one\""));
+            harness.start();
+            ApplicationContext context = harness.context();
+            assertEquals("instance 1|system one", chat(context, "question"));
+            ToolRegistry tools = context.getBean(ToolRegistry.class);
+            AiServiceInterceptor interceptor = context.getBean(AiServiceInterceptor.class);
+
+            replaceToolInPlace(context, "example.Answers");
+
+            assertNotSame(tools, context.getBean(ToolRegistry.class), "the tool registry is recreated");
+            assertNotSame(interceptor, context.getBean(AiServiceInterceptor.class), "the services it built are dropped");
+            assertEquals("instance 2|system one", chat(context, "question"), "the AI service already called calls the replaced tool");
+            interceptor = context.getBean(AiServiceInterceptor.class);
+
+            // the tool bean alone created again: the AI service built on the previous one still calls that one
+            assertTrue(((WatchableBeanContext) context).recreate(context.getBean(type(context, "example.Answers"))));
+            assertEquals("instance 2|system one", chat(context, "question"));
+            replaceDefinitionInPlace(context, "example.Assistant");
+
+            assertNotSame(interceptor, context.getBean(AiServiceInterceptor.class), "the AI services are built again");
+            assertEquals("instance 3|system one", chat(context, "question"), "the AI service replaced is built on the current tool");
+            assertEquals(1, harness.generation(), "the application did not restart");
+        }
+    }
+
+    @Test
     void aChangedStoreFileRecreatesTheInMemoryEmbeddingStore() {
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
             harness.property("langchain4j.in-memory.embedding-stores.docs.path", "classpath:stores/docs.json");
@@ -236,9 +386,164 @@ class LangChain4jReloadTest {
         }
     }
 
+    @Test
+    void anotherFileOfTheSamePathUnderAnotherDirectoryLeavesTheStoreAndWhatWasAddedToIt() {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            harness.property("langchain4j.in-memory.embedding-stores.docs.path", "classpath:stores/docs.json");
+            harness.resource("stores/docs.json", store("one"));
+            harness.resource("archive/stores/docs.json", store("old"));
+            harness.source("example.Greeter", GREETER.formatted("first"));
+            harness.start();
+            EmbeddingStore<TextSegment> store = docs(harness.context());
+            store.add(Embedding.from(new float[] {1, 0}), TextSegment.from("added"));
+
+            harness.resource("archive/stores/docs.json", store("old", "older"));
+            harness.reload();
+            assertEquals(1, harness.generation(), "the application did not restart");
+            assertSame(store, docs(harness.context()), "the store is not read from that file");
+            assertEquals(2, matches(store), "what the application added is kept");
+        }
+    }
+
+    @Test
+    void theFileOfAStoreReadFromItsInlineJsonLeavesTheStoreAndWhatWasAddedToIt() {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            // the inline JSON wins over the file, as the store is created
+            harness.property("langchain4j.in-memory.embedding-stores.docs.json", store("inline"));
+            harness.property("langchain4j.in-memory.embedding-stores.docs.path", "classpath:stores/docs.json");
+            harness.resource("stores/docs.json", store("file one", "file two"));
+            harness.source("example.Greeter", GREETER.formatted("first"));
+            harness.start();
+            EmbeddingStore<TextSegment> store = docs(harness.context());
+            assertEquals(1, matches(store), "the store is read from the inline JSON");
+            store.add(Embedding.from(new float[] {1, 0}), TextSegment.from("added"));
+
+            harness.resource("stores/docs.json", store("file one", "file two", "file three"));
+            harness.reload();
+            assertEquals(1, harness.generation(), "the application did not restart");
+            assertSame(store, docs(harness.context()), "the store is not read from the file");
+            assertEquals(2, matches(store), "what the application added is kept");
+        }
+    }
+
+    @Test
+    void aRetainedModelIsCreatedAgainWhenTheNextGenerationAddsAListenerToItsBuilder() {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            // the model is built, and never called
+            harness.property("langchain4j.ollama.base-url", "http://localhost:11434");
+            harness.property("langchain4j.ollama.model-name", "test");
+            harness.property("test.http-client", "jdk");
+            harness.source("example.Greeter", GREETER.formatted("first"));
+            harness.start();
+            ChatModel model = harness.context().getBean(ChatModel.class);
+
+            harness.source("example.Greeter", GREETER.formatted("second"));
+            harness.reload();
+            assertSame(model, harness.context().getBean(ChatModel.class), "without a listener of the application the model is retained");
+
+            // the generation that retains it does not have the listener, which the next one adds
+            harness.source("example.BuilderListener", BUILDER_LISTENER);
+            harness.reload();
+            assertEquals(3, harness.generation());
+            ChatModel recreated = harness.context().getBean(ChatModel.class);
+            assertNotSame(model, recreated, "the retained model never received what the new listener gives its builder");
+            assertTrue(customized(harness.context()) > 0, "the model is created again from a builder the listener customized");
+            model = null;
+            recreated = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void aRetainedModelADecoratorWrapsIsCreatedAgainWhenTheNextGenerationAddsAListenerToItsBuilder() throws ReflectiveOperationException {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            harness.property("langchain4j.ollama.base-url", "http://localhost:11434");
+            harness.property("langchain4j.ollama.model-name", "test");
+            harness.property("test.http-client", "jdk");
+            harness.source("example.Greeter", GREETER.formatted("first"));
+            harness.start();
+            ChatModel model = harness.context().getBean(ChatModel.class);
+
+            // the next generation wraps the model it adopts, and customizes the builder it is made from
+            harness.source("example.ModelDecorator", MODEL_DECORATOR);
+            harness.source("example.BuilderListener", BUILDER_LISTENER);
+            harness.reload();
+            ChatModel decorated = harness.context().getBean(ChatModel.class);
+            Object delegate = type(harness.context(), "example.ModelDecorator$Decorated").getMethod("delegate").invoke(decorated);
+            assertNotSame(model, delegate, "the wrapped model never received what the new listener gives its builder");
+            assertTrue(customized(harness.context()) > 0, "the model is created again from a builder the listener customized");
+            model = null;
+            decorated = null;
+            delegate = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void aModelALibraryWrapsIsCreatedAgainWhenTheNextGenerationAddsAListenerToItsBuilder() {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            harness.property("langchain4j.ollama.base-url", "http://localhost:11434");
+            harness.property("langchain4j.ollama.model-name", "test");
+            harness.property("test.http-client", "jdk");
+            harness.property("test.library-decorator", "true");
+            harness.source("example.Greeter", GREETER.formatted("first"));
+            harness.start();
+            ChatModel model = ((LibraryModelDecorator.Decorated) harness.context().getBean(ChatModel.class)).delegate();
+
+            harness.source("example.Greeter", GREETER.formatted("second"));
+            harness.reload();
+            assertSame(model, ((LibraryModelDecorator.Decorated) harness.context().getBean(ChatModel.class)).delegate(),
+                "a listener of a library does not keep the model it wraps from being retained");
+
+            harness.source("example.BuilderListener", BUILDER_LISTENER);
+            harness.reload();
+            ChatModel recreated = ((LibraryModelDecorator.Decorated) harness.context().getBean(ChatModel.class)).delegate();
+            assertNotSame(model, recreated, "the wrapped model never received what the new listener gives its builder");
+            assertTrue(customized(harness.context()) > 0, "the model is created again from a builder the listener customized");
+            model = null;
+            recreated = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void aRetainedModelIsCreatedAgainWhenTheAttemptAfterAFailedStartAddsAListenerToItsBuilder() {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            harness.property("langchain4j.ollama.base-url", "http://localhost:11434");
+            harness.property("langchain4j.ollama.model-name", "test");
+            harness.property("test.http-client", "jdk");
+            harness.source("example.Greeter", GREETER.formatted("first"));
+            harness.start();
+            ChatModel model = harness.context().getBean(ChatModel.class);
+
+            // the next generation fails to start, after it adopted the model, which it hands back
+            harness.source("example.Failing", FAILING);
+            assertThrows(IllegalStateException.class, harness::reload);
+
+            // and so does the attempt after, as it announces its start
+            harness.deleteSource("example.Failing");
+            harness.source("example.FailingOnStartup", FAILING_ON_STARTUP);
+            assertThrows(IllegalStateException.class, harness::reload);
+
+            harness.deleteSource("example.FailingOnStartup");
+            harness.source("example.BuilderListener", BUILDER_LISTENER);
+            harness.reload();
+            ChatModel recreated = harness.context().getBean(ChatModel.class);
+            assertNotSame(model, recreated, "the retained model never received what the new listener gives its builder");
+            assertTrue(customized(harness.context()) > 0, "the model is created again from a builder the listener customized");
+            model = null;
+            recreated = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
     private static Map<String, String> ollama() {
         Map<String, String> configuration = new LinkedHashMap<>();
-        configuration.put("langchain4j.ollama.base-url", ollamaBaseUrl);
+        configuration.put("langchain4j.ollama.base-url", ollamaBaseUrl());
         configuration.put("langchain4j.ollama.model-name", OllamaUtils.CHAT_MODEL_NAME);
         configuration.put("langchain4j.ollama.timeout", "120s");
         configuration.put("langchain4j.ollama.chat-model.num-predict", "8");
@@ -264,6 +569,19 @@ class LangChain4jReloadTest {
         return store.serializeToJson();
     }
 
+    @SuppressWarnings("unchecked")
+    private static EmbeddingStore<TextSegment> docs(ApplicationContext context) {
+        return context.getBean(EmbeddingStore.class, Qualifiers.byName("docs"));
+    }
+
+    private static int customized(ApplicationContext context) {
+        try {
+            return ((AtomicInteger) type(context, "example.BuilderListener").getField("CUSTOMIZED").get(null)).get();
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Cannot read the listener", e);
+        }
+    }
+
     private static int matches(EmbeddingStore<?> store) {
         return store.search(EmbeddingSearchRequest.builder()
             .queryEmbedding(Embedding.from(new float[] {1, 0}))
@@ -284,6 +602,24 @@ class LangChain4jReloadTest {
         } catch (java.io.IOException e) {
             throw new AssertionError(e);
         }
+    }
+
+    /**
+     * Replaces the definition of a tool in place, as the development runtime does when a reload swaps the definitions
+     * of changed classes: the bean is created again, as the new definition would create it, and the watches are told.
+     */
+    private static void replaceToolInPlace(ApplicationContext context, String className) {
+        assertTrue(((WatchableBeanContext) context).recreate(context.getBean(type(context, className))), "the tool is created again");
+        replaceDefinitionInPlace(context, className);
+    }
+
+    /**
+     * Tells the watches that the definition of a bean was replaced in place, as the development runtime does after it
+     * swaps the definitions of a reload.
+     */
+    static void replaceDefinitionInPlace(ApplicationContext context, String className) {
+        var definition = context.getBeanDefinition(type(context, className));
+        ((BeanWatchNotifier) context).notifyDefinitionChange(List.of(definition), List.of(definition));
     }
 
     private static String chat(ApplicationContext context, String message) {

@@ -29,7 +29,8 @@ import io.micronaut.core.annotation.Internal;
 public interface DevelopmentServicesRebuild {
 
     /**
-     * Called after the tool registry and the AI service interceptor were recreated.
+     * Called after the tool registry and the AI service interceptor were recreated, and once for each reload applied
+     * in place that retires a class loader, whether or not there are tools or AI services.
      *
      * @param context The context, in which to recreate what the module built
      */

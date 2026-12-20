@@ -19,11 +19,8 @@ import io.micronaut.context.BeanContext;
 import io.micronaut.context.WatchableBeanContext;
 import io.micronaut.context.annotation.Context;
 import io.micronaut.context.env.DevelopmentActive;
-import io.micronaut.context.reload.ClassChangeEvent;
-import io.micronaut.context.reload.ReloadStrategy;
 import io.micronaut.context.watch.BeanDefinitionChange;
 import io.micronaut.context.watch.BeanDefinitionWatcher;
-import io.micronaut.context.watch.ClassChangeWatcher;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.order.Ordered;
 import io.micronaut.langchain4j.agentic.annotation.AgenticService;
@@ -34,8 +31,9 @@ import io.micronaut.langchain4j.dev.DevelopmentServicesRebuild;
  * first call, from the tools, models and retrievers of its generation, and kept by the {@link AgentRegistry}, so
  * recreating the registry builds it again on its next call, with the interceptor and the services on top of it.
  *
- * <p>This follows the rebuilds of the AI services, for a changed tool or file of an in-memory embedding store, an
- * {@link AgenticService} definition added, removed or replaced, and a reload that retires a class loader.</p>
+ * <p>This follows the rebuilds of the AI services, for a changed tool or file of an in-memory embedding store, and a
+ * reload that retires a class loader, which the AI services reloader of the core module passes on once, and an
+ * {@link AgenticService} definition added, removed or replaced.</p>
  *
  * @author graemerocher
  * @since 2.4.0
@@ -53,13 +51,14 @@ final class DevelopmentAgenticServicesReloader implements DevelopmentServicesReb
     DevelopmentAgenticServicesReloader(BeanContext beanContext) {
         if (beanContext instanceof WatchableBeanContext watchable) {
             watchable.definitions().stereotype(AgenticService.class).watch(new AgentsWatcher(watchable));
-            watchable.classChanges().watch(new ClassWatcher(watchable));
         }
     }
 
     @Override
     public void rebuild(WatchableBeanContext context) {
-        context.recreate(AgentRegistry.class, null);
+        if (anyAgents) {
+            context.recreate(AgentRegistry.class, null);
+        }
     }
 
     /**
@@ -76,30 +75,8 @@ final class DevelopmentAgenticServicesReloader implements DevelopmentServicesReb
         public void onChange(BeanDefinitionChange<Object> change) {
             anyAgents = !change.current().isEmpty();
             if (!change.initial() && (!change.added().isEmpty() || !change.removed().isEmpty())) {
-                rebuild(context);
-            }
-        }
-
-        @Override
-        public int getOrder() {
-            return Ordered.LOWEST_PRECEDENCE;
-        }
-    }
-
-    /**
-     * Follows a class change applied in place that retires a class loader: what was built holds its classes.
-     */
-    private final class ClassWatcher implements ClassChangeWatcher, Ordered {
-        private final WatchableBeanContext context;
-
-        private ClassWatcher(WatchableBeanContext context) {
-            this.context = context;
-        }
-
-        @Override
-        public void onChange(ClassChangeEvent change) {
-            if (anyAgents && change.strategy() != ReloadStrategy.RESTART && !change.retiredLoaders().isEmpty()) {
-                rebuild(context);
+                // the last agentic service removed: what the registry built is dropped too
+                context.recreate(AgentRegistry.class, null);
             }
         }
 

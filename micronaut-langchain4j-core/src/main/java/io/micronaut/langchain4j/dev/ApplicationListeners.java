@@ -18,6 +18,7 @@ package io.micronaut.langchain4j.dev;
 import io.micronaut.context.BeanContext;
 import io.micronaut.context.BeanDependencyGraph;
 import io.micronaut.context.ConfigurableBeanContext;
+import io.micronaut.context.Qualifier;
 import io.micronaut.context.event.BeanCreatedEventListener;
 import io.micronaut.context.event.BeanInitializedEventListener;
 import io.micronaut.core.annotation.Internal;
@@ -25,7 +26,11 @@ import io.micronaut.core.type.Argument;
 import io.micronaut.inject.BeanDefinition;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -39,7 +44,8 @@ import java.util.function.Predicate;
  * listener applies to is therefore not retained, whatever the listener did, rather than the objects LangChain4j built
  * from it being read.
  *
- * <p>Read once, from the definitions of the context, as the context stops for a restart.</p>
+ * <p>Read once, from the definitions of the context, as the context stops for a restart, and as the next generation
+ * starts, for the beans it adopted.</p>
  *
  * @author graemerocher
  * @since 2.4.0
@@ -77,8 +83,9 @@ final class ApplicationListeners {
 
     /**
      * The first listener of the application that applies to the bean of a definition, or to a bean it was made from:
-     * one it received, or one of those received, as the dependency graph of the context records them, or else the
-     * arguments it was created with.
+     * one it received, or one of those received, as the dependency graph of the context records them, or else, for a
+     * bean the context adopted, the beans it was created with, and those they were created with, as their definitions
+     * declare them.
      *
      * @param definition The definition
      * @return What the listener applies to, for the log, or null when none does
@@ -101,16 +108,48 @@ final class ApplicationListeners {
         Set<Class<?>> types = new LinkedHashSet<>();
         types.add(definition.getBeanType());
         BeanDependencyGraph graph = beanContext instanceof ConfigurableBeanContext configurable ? configurable.findDependencyGraph().orElse(null) : null;
-        if (graph != null) {
-            for (BeanDefinition<?> dependency : graph.transitiveDependenciesOf(definition)) {
+        Set<BeanDefinition<?>> recorded = graph == null ? Set.of() : graph.transitiveDependenciesOf(definition);
+        if (!recorded.isEmpty()) {
+            // the beans it was actually made from
+            for (BeanDefinition<?> dependency : recorded) {
                 types.add(dependency.getBeanType());
             }
-        } else {
-            for (Argument<?> argument : definition.getConstructor().getArguments()) {
+            return types;
+        }
+        // a bean the context adopted from a previous generation has no dependencies recorded in this one: the beans it
+        // was created with are followed through their definitions, resolved with the qualifier of the bean that receives
+        // them, as an @EachBean model receives the builder of its own name
+        Set<BeanDefinition<?>> visited = new HashSet<>();
+        visited.add(definition);
+        Deque<BeanDefinition<?>> pending = new ArrayDeque<>(List.of(definition));
+        while (!pending.isEmpty()) {
+            BeanDefinition<?> receiver = pending.poll();
+            for (Argument<?> argument : receiver.getConstructor().getArguments()) {
                 types.add(argument.getType());
+                for (BeanDefinition<?> candidate : candidates(argument.getType(), receiver.getDeclaredQualifier())) {
+                    if (visited.add(candidate)) {
+                        types.add(candidate.getBeanType());
+                        pending.add(candidate);
+                    }
+                }
             }
         }
         return types;
+    }
+
+    /**
+     * The definitions an argument resolves to: those of the qualifier of the bean that receives it, or every one of its
+     * type when none has that qualifier, such as a configuration all the beans of a provider share.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private Collection<? extends BeanDefinition<?>> candidates(Class<?> type, @Nullable Qualifier<?> qualifier) {
+        if (qualifier != null) {
+            Collection<? extends BeanDefinition<?>> qualified = beanContext.getBeanDefinitions((Class) type, (Qualifier) qualifier);
+            if (!qualified.isEmpty()) {
+                return qualified;
+            }
+        }
+        return beanContext.getBeanDefinitions(type);
     }
 
     /**

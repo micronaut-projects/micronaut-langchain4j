@@ -18,6 +18,7 @@ package io.micronaut.langchain4j.dev;
 import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.service.AiServices;
 import dev.langchain4j.store.embedding.EmbeddingStore;
+import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.BeanContext;
 import io.micronaut.context.BeanRegistration;
 import io.micronaut.context.WatchableBeanContext;
@@ -34,6 +35,7 @@ import io.micronaut.context.watch.ExecutableMethodWatcher;
 import io.micronaut.context.watch.ResourceChange;
 import io.micronaut.context.watch.ResourceWatcher;
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.annotation.Order;
 import io.micronaut.core.order.Ordered;
 import io.micronaut.inject.qualifiers.Qualifiers;
 import io.micronaut.langchain4j.annotation.AiService;
@@ -47,11 +49,19 @@ import org.slf4j.LoggerFactory;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URL;
+import java.nio.file.FileSystemNotFoundException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Keeps the AI services in step with the application in development mode, without a restart. It exists only in
@@ -68,15 +78,20 @@ import java.util.Set;
  *     with the current tools. The beans that received the interceptor, the AI services themselves and the beans that
  *     received them, are created again on top of it.</li>
  *     <li>A class change applied in place that retires a class loader does the same, when there are tools or AI
- *     services: what was built holds instances of the retired classes.</li>
+ *     services: what was built holds instances of the retired classes. The modules that build their own services on
+ *     top ({@link DevelopmentServicesRebuild}) rebuild them then, once, whether or not there are any.</li>
  *     <li>A change of the file an in-memory embedding store is read from
  *     ({@code langchain4j.in-memory.embedding-stores.*.path}) recreates that store, and the AI services, which hold the
  *     retrievers built on it.</li>
  * </ul>
  *
- * <p>As the application restarts, the methods of its AI services are removed from the set LangChain4j keeps, in a
- * static field, of the AI service methods it validated on a call, which would otherwise keep every retired generation
- * reachable.</p>
+ * <p>Once the application has restarted, the methods of the AI services of the retired generations are removed from
+ * the set LangChain4j keeps, in a static field, of the AI service methods it validated on a call, which would otherwise
+ * keep every retired generation reachable ({@link RetiredAiServiceMethodsEviction}).</p>
+ *
+ * <p>As the next generation starts, before its other eager beans, a model or a store that a restart retained is
+ * created again when a listener of the application, new in this generation, customizes what it is made from: the
+ * generation that retained it could not see that listener ({@link LangChain4jRetentionPolicy#recreateCustomizedRetained(WatchableBeanContext, List)}).</p>
  *
  * <p>Prompt templates that an AI service reads from a resource ({@code fromResource}) are read by LangChain4j on each
  * call, so they need nothing here. Each bean is recreated through {@link WatchableBeanContext#recreate(Object)}; a
@@ -88,6 +103,7 @@ import java.util.Set;
  */
 @Internal
 @Context
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @DevelopmentActive
 final class DevelopmentAiServicesReloader {
 
@@ -98,6 +114,11 @@ final class DevelopmentAiServicesReloader {
     private final BeanContext beanContext;
     private volatile boolean anyTools;
     private volatile boolean anyServices;
+    /**
+     * What each store path resolved to as last seen, the resource the store was read from, a file or an entry of a JAR: a
+     * copy of the same path in another root, which the resource lookup shadows, is not.
+     */
+    private final Map<String, URI> loadedResources = new ConcurrentHashMap<>();
 
     /**
      * @param beanContext The context, watched when it can be
@@ -109,6 +130,11 @@ final class DevelopmentAiServicesReloader {
             watchable.definitions().stereotype(AiService.class).watch(new ServicesWatcher());
             watchable.classChanges().watch(new ClassWatcher());
             watchable.resources(ResourceKind.CONFIG).watch(new StoreFilesWatcher());
+            // first of the eager beans, so that none of them, nor a startup listener, receives a model created again here
+            List<String> recreated = LangChain4jRetentionPolicy.recreateCustomizedRetained(watchable, LangChain4jRetentionPolicy.adoptedBy(beanContext));
+            if (!recreated.isEmpty()) {
+                rebuildServices("a listener of the application new in this generation customizes the retained " + recreated);
+            }
         }
     }
 
@@ -124,24 +150,40 @@ final class DevelopmentAiServicesReloader {
         }
         boolean tools = context.recreate(ToolRegistry.class, null);
         boolean interceptor = context.recreate(AiServiceInterceptor.class, null);
-        for (DevelopmentServicesRebuild rebuild : context.getBeansOfType(DevelopmentServicesRebuild.class)) {
-            rebuild.rebuild(context);
-        }
+        rebuildOthers(context);
         if (LOG.isDebugEnabled()) {
             LOG.debug("Rebuilding the AI services, since {}: tool registry recreated {}, interceptor recreated {}", reason, tools, interceptor);
         }
     }
 
+    /**
+     * Builds again what the modules on top of this one built.
+     *
+     * @param context The context
+     */
+    private static void rebuildOthers(WatchableBeanContext context) {
+        for (DevelopmentServicesRebuild rebuild : context.getBeansOfType(DevelopmentServicesRebuild.class)) {
+            rebuild.rebuild(context);
+        }
+    }
+
     private void onStoreFiles(ResourceChange change) {
-        if (change.initial() || !(beanContext instanceof WatchableBeanContext context)) {
+        if (!(beanContext instanceof WatchableBeanContext context)) {
             return;
         }
         List<String> stores = new ArrayList<>();
+        // by path, as several stores may read the same file: what each path resolved to before this change, and now
+        Map<String, Optional<URI>> loaded = new HashMap<>();
+        Map<String, Optional<URI>> current = new HashMap<>();
         for (BeanRegistration<InMemoryEmbeddingStoreConfig> registration : beanContext.getBeanRegistrations(InMemoryEmbeddingStoreConfig.class)) {
-            InMemoryEmbeddingStoreConfig config = registration.bean();
-            String name = registration.getIdentifier().getName();
-            if (config != null && config.path() != null && affects(change, config.path())) {
-                stores.add(name);
+            String path = readFrom(registration.bean());
+            if (path == null) {
+                continue;
+            }
+            URI now = current.computeIfAbsent(path, p -> Optional.ofNullable(resolve(p))).orElse(null);
+            URI before = loaded.computeIfAbsent(path, p -> Optional.ofNullable(now == null ? loadedResources.get(p) : loadedResources.put(p, now))).orElse(null);
+            if (!change.initial() && affects(change, path, before, now)) {
+                stores.add(registration.getIdentifier().getName());
             }
         }
         if (stores.isEmpty()) {
@@ -160,30 +202,134 @@ final class DevelopmentAiServicesReloader {
     }
 
     /**
-     * Whether a change touched the file of a store: a classpath path is matched against the end of the changed
-     * paths, a file path against the paths themselves.
+     * The file a store is read from, as {@code InMemoryEmbeddingStoreFactory} chooses it: none when the store is
+     * disabled, or read from the inline JSON, which wins over the file.
+     *
+     * @param config The configuration of the store
+     * @return The configured path, or null when the store is not read from a file
      */
-    private static boolean affects(ResourceChange change, String configuredPath) {
-        String path = configuredPath;
-        if (path.startsWith(CLASSPATH_PREFIX)) {
-            path = path.substring(CLASSPATH_PREFIX.length());
-        } else if (path.startsWith(FILE_PREFIX)) {
-            path = path.substring(FILE_PREFIX.length());
-        }
-        while (path.startsWith("/") && !configuredPath.startsWith(FILE_PREFIX)) {
-            path = path.substring(1);
-        }
-        if (path.isEmpty()) {
-            return false;
-        }
-        Path relative = Path.of(path);
-        return touches(change.changed(), relative) || touches(change.removed(), relative);
+    private static @Nullable String readFrom(InMemoryEmbeddingStoreConfig config) {
+        return config.enabled() && config.json() == null ? config.path() : null;
     }
 
-    private static boolean touches(List<Path> paths, Path configured) {
+    /**
+     * The resource a store path resolves to now, as the factory reads it: a file, or an entry of a JAR.
+     *
+     * @param configuredPath The configured path
+     * @return The resource, or null when there is none, or it is not a file nor in one, which a change cannot name
+     */
+    private @Nullable URI resolve(String configuredPath) {
+        if (!(beanContext instanceof ApplicationContext applicationContext)) {
+            return null;
+        }
+        URL url = applicationContext.getEnvironment().getResource(configuredPath).orElse(null);
+        if (url == null) {
+            return null;
+        }
+        try {
+            URI resource = url.toURI();
+            return file(resource) != null ? resource : null;
+        } catch (URISyntaxException e) {
+            return null;
+        }
+    }
+
+    /**
+     * The file of a resource: the resource itself, or the archive of an entry of a JAR, which a change of the archive
+     * replaces.
+     */
+    private static @Nullable Path file(@Nullable URI resource) {
+        if (resource != null && "jar".equals(resource.getScheme())) {
+            String archive = resource.getRawSchemeSpecificPart();
+            int entry = archive.indexOf("!/");
+            try {
+                return file(new URI(entry < 0 ? archive : archive.substring(0, entry)));
+            } catch (URISyntaxException e) {
+                return null;
+            }
+        }
+        if (resource == null || !"file".equals(resource.getScheme())) {
+            return null;
+        }
+        try {
+            return Path.of(resource).toAbsolutePath().normalize();
+        } catch (IllegalArgumentException | FileSystemNotFoundException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Whether a change touched the file of a store. A file path is the changed file itself. A classpath path is the file
+     * it was read from, or the one it resolves to now, should a new copy shadow it; a copy of the same path in another
+     * root, which the resource lookup shadows, is not, nor is any file when the store was read from a JAR that still
+     * wins. When neither is known, any file of that path relative to one of the roots of the change is.
+     *
+     * @param change The change
+     * @param configuredPath The configured path of the store
+     * @param loaded The resource the store was read from, when known
+     * @param current The resource the path resolves to now, when known
+     * @return Whether the store is read again
+     */
+    static boolean affects(ResourceChange change, String configuredPath, @Nullable URI loaded, @Nullable URI current) {
+        if (configuredPath.startsWith(FILE_PREFIX)) {
+            String file = configuredPath.substring(FILE_PREFIX.length());
+            return !file.isEmpty() && touches(change, Path.of(file).toAbsolutePath().normalize());
+        }
+        Path relative = classpathResource(configuredPath);
+        if (relative == null) {
+            return false;
+        }
+        if (loaded == null && current == null) {
+            return isResource(change.roots(), change.changed(), relative) || isResource(change.roots(), change.removed(), relative);
+        }
+        Path currentFile = file(current);
+        boolean touched = currentFile != null && isFile(change.changed(), currentFile);
+        if (loaded != null) {
+            Path loadedFile = file(loaded);
+            return touched || loadedFile != null && touches(change, loadedFile);
+        }
+        // the file it was read from is not known: a copy removed may have been it
+        return touched || isResource(change.roots(), change.removed(), relative);
+    }
+
+    /**
+     * Whether a change changed or removed a file.
+     */
+    private static boolean touches(ResourceChange change, Path file) {
+        return isFile(change.changed(), file) || isFile(change.removed(), file);
+    }
+
+    /**
+     * The resource a classpath path names, relative to the resource roots, with or without its prefix.
+     *
+     * @param configuredPath The configured path
+     * @return The relative path, or null when it names no resource
+     */
+    private static @Nullable Path classpathResource(String configuredPath) {
+        String resource = configuredPath.startsWith(CLASSPATH_PREFIX) ? configuredPath.substring(CLASSPATH_PREFIX.length()) : configuredPath;
+        while (resource.startsWith("/")) {
+            resource = resource.substring(1);
+        }
+        return resource.isEmpty() ? null : Path.of(resource).normalize();
+    }
+
+    private static boolean isFile(List<Path> paths, Path file) {
         for (Path changed : paths) {
-            if (configured.isAbsolute() ? changed.toAbsolutePath().normalize().equals(configured.normalize()) : changed.endsWith(configured)) {
+            if (changed.toAbsolutePath().normalize().equals(file)) {
                 return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isResource(List<Path> roots, List<Path> paths, Path resource) {
+        for (Path changed : paths) {
+            Path absolute = changed.toAbsolutePath().normalize();
+            for (Path root : roots) {
+                Path base = root.toAbsolutePath().normalize();
+                if (absolute.startsWith(base) && base.relativize(absolute).equals(resource)) {
+                    return true;
+                }
             }
         }
         return false;
@@ -200,10 +346,10 @@ final class DevelopmentAiServicesReloader {
      * <p>LangChain4j offers no API for this. {@code dev.langchain4j.service.AiServiceValidation.VALID_METHODS} (1.22.0)
      * is a private static {@code HashSet<Method>}, which every AI service call adds its method to and nothing ever
      * clears, so it keeps the AI service interfaces of every retired generation, and their class loaders, reachable.
-     * This is reported upstream as langchain4j/langchain4j#6867, which langchain4j/langchain4j#6889 fixes by validating
-     * the methods as the AI service is built, without the set. The field is read once, reflectively; should it be
-     * missing or of another type, as after that fix, nothing is evicted, which is logged once at debug level, and
-     * {@code ValidatedMethodsTest} fails, so that this can be removed.</p>
+     * This is reported upstream as langchain4j/langchain4j#6867; a later LangChain4j makes the set concurrent, which
+     * still keeps every generation reachable. The field is read once, reflectively; should it be missing or of another
+     * type, nothing is evicted, which is logged once at debug level, and {@code ValidatedMethodsTest} fails, so that this
+     * can be revisited.</p>
      */
     static final class ValidatedMethods {
         static final String VALIDATION = "dev.langchain4j.service.AiServiceValidation";
@@ -244,21 +390,22 @@ final class DevelopmentAiServicesReloader {
         }
 
         /**
-         * Removes the methods of the application's classes as the application restarts: the development runtime holds
-         * the requests while it restarts and the stopping generation receives the change before it stops, so no AI
-         * service call adds to the set meanwhile, which LangChain4j does without a lock. A loader retired in place,
-         * while the application serves, is left until the next restart, which removes the methods of every loader
-         * that is not of the runtime classpath, the generations retired in place included.
+         * Removes the methods of every loader that is not of the runtime classpath, the generations retired in place
+         * included. Called only by {@link RetiredAiServiceMethodsEviction} as the context of the next generation is
+         * configured, when nothing calls an AI service: the generation the restart stopped has served what it drained
+         * and stopped its executors, and the next one has not started. A loader retired in place, while the
+         * application serves, is left until the next restart.
          */
-        static void evict(ClassChangeEvent change) {
+        static void evictRetired() {
             Set<Method> methods = METHODS;
-            if (methods == null || change.strategy() != ReloadStrategy.RESTART) {
+            if (methods == null) {
                 return;
             }
             try {
                 methods.removeIf(method -> !isRuntime(method.getDeclaringClass()));
             } catch (ConcurrentModificationException e) {
-                // a call from a thread of the application's own, which the runtime does not hold: left until the next restart
+                // a caller the restart does not stop, such as another context of the process: the methods are left until
+                // the next restart, rather than failing the start of this generation
                 LOG.debug("Could not remove the retired AI service methods LangChain4j validated, since a call added to them meanwhile", e);
             }
         }
@@ -316,13 +463,19 @@ final class DevelopmentAiServicesReloader {
     private final class ClassWatcher implements ClassChangeWatcher, Ordered {
         @Override
         public void onChange(ClassChangeEvent change) {
-            ValidatedMethods.evict(change);
+            if (change.strategy() == ReloadStrategy.RESTART) {
+                // the methods are removed once this generation has stopped, as the next one is configured
+                RetiredAiServiceMethodsEviction.restarting(change.newLoader());
+            }
             if (change.strategy() == ReloadStrategy.RESTART || change.retiredLoaders().isEmpty()) {
                 // a restart builds everything again; a method body changed in place runs in the tools already built
                 return;
             }
             if (anyTools || anyServices) {
                 rebuildServices("a reload retired a class loader");
+            } else if (beanContext instanceof WatchableBeanContext context) {
+                // the services the modules on top build hold the retired classes too: they are rebuilt here only, once
+                rebuildOthers(context);
             }
         }
 
