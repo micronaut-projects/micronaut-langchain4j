@@ -24,13 +24,14 @@ import io.micronaut.context.event.BeanInitializedEventListener;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
 import io.micronaut.inject.BeanDefinition;
+import io.micronaut.inject.FieldInjectionPoint;
+import io.micronaut.inject.MethodInjectionPoint;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -56,6 +57,7 @@ final class ApplicationListeners {
     private static final List<Class<?>> LISTENER_TYPES = List.of(BeanCreatedEventListener.class, BeanInitializedEventListener.class);
 
     private final BeanContext beanContext;
+    private final Predicate<Class<?>> isApplicationClass;
     private final List<Listener> listeners;
 
     /**
@@ -64,17 +66,14 @@ final class ApplicationListeners {
      */
     ApplicationListeners(BeanContext beanContext, Predicate<Class<?>> isApplicationClass) {
         this.beanContext = beanContext;
+        this.isApplicationClass = isApplicationClass;
         List<Listener> found = new ArrayList<>();
         for (Class<?> listenerType : LISTENER_TYPES) {
             for (BeanDefinition<?> definition : beanContext.getBeanDefinitions(listenerType)) {
-                Class<?> type = definition.getBeanType();
-                // a listener a factory of the application produces, a lambda for instance, is typed by the interface:
-                // its definition, and the factory that declares it, are of the application
-                if (isApplicationClass.test(type)
-                    || isApplicationClass.test(definition.getClass())
-                    || definition.getDeclaringType().filter(isApplicationClass).isPresent()) {
+                // a listener a factory of the application produces, a lambda for instance, is typed by the interface
+                if (isOfApplication(definition)) {
                     List<Argument<?>> arguments = definition.getTypeArguments(listenerType);
-                    found.add(new Listener(type, arguments.isEmpty() ? Object.class : arguments.get(0).getType()));
+                    found.add(new Listener(definition.getBeanType(), arguments.isEmpty() ? Object.class : arguments.get(0).getType()));
                 }
             }
         }
@@ -82,19 +81,40 @@ final class ApplicationListeners {
     }
 
     /**
-     * The first listener of the application that applies to the bean of a definition, or to a bean it was made from:
-     * one it received, or one of those received, as the dependency graph of the context records them, or else, for a
-     * bean the context adopted, the beans it was created with, and those they were created with, as their definitions
-     * declare them.
+     * Why the bean of a definition is not to be kept across a restart: it was made from a bean of the application, or a
+     * listener of the application applies to it or to a bean it was made from. The beans it was made from are those it
+     * received, and those they received, as the dependency graph of the context records them, or as their definitions
+     * declare them when it records none.
      *
      * @param definition The definition
-     * @return What the listener applies to, for the log, or null when none does
+     * @return The bean of the application, or what the listener applies to, for the log, or null when there is none
      */
     @Nullable String customizing(BeanDefinition<?> definition) {
-        if (listeners.isEmpty()) {
-            return null;
+        return customizing(definition, recorded(definition));
+    }
+
+    /**
+     * Why a bean the context adopted from the previous generation is to be created again: as {@link #customizing}, from
+     * the beans its definition, and theirs, declare, which a listener the new generation adds, or the first chat model
+     * listener it adds, apply to. What the context records of a bean it adopted is what the previous generation made it
+     * from, not what this one would give it.
+     *
+     * @param definition The definition of the adopted bean
+     * @return The bean of the application, or what the listener applies to, for the log, or null when there is none
+     */
+    @Nullable String customizingAdopted(BeanDefinition<?> definition) {
+        return customizing(definition, declared(definition));
+    }
+
+    private @Nullable String customizing(BeanDefinition<?> definition, MadeFrom madeFrom) {
+        for (BeanDefinition<?> bean : madeFrom.beans()) {
+            // a bean of the application it received, a chat model listener in the list a configuration injects for
+            // instance, which a restart replaces: the previous generation would not have retained it had it been there
+            if (bean != definition && isOfApplication(bean)) {
+                return "it is made from the bean " + bean.getBeanType().getName() + " of the application";
+            }
         }
-        for (Class<?> type : madeFrom(definition)) {
+        for (Class<?> type : madeFrom.types()) {
             for (Listener listener : listeners) {
                 if (listener.listened().isAssignableFrom(type)) {
                     return "the listener " + listener.type().getName() + " of the application customizes the " + type.getName() + " it is made from";
@@ -104,29 +124,49 @@ final class ApplicationListeners {
         return null;
     }
 
-    private Set<Class<?>> madeFrom(BeanDefinition<?> definition) {
-        Set<Class<?>> types = new LinkedHashSet<>();
-        types.add(definition.getBeanType());
+    private boolean isOfApplication(BeanDefinition<?> definition) {
+        // a bean a factory of the application produces is typed by what it returns: its definition, and the factory
+        // that declares it, are of the application
+        return isApplicationClass.test(definition.getBeanType())
+            || isApplicationClass.test(definition.getClass())
+            || definition.getDeclaringType().filter(isApplicationClass).isPresent();
+    }
+
+    /**
+     * The beans the bean of a definition was actually made from, as the dependency graph of the context records them, or
+     * those its definition declares when it records none.
+     */
+    private MadeFrom recorded(BeanDefinition<?> definition) {
         BeanDependencyGraph graph = beanContext instanceof ConfigurableBeanContext configurable ? configurable.findDependencyGraph().orElse(null) : null;
         Set<BeanDefinition<?>> recorded = graph == null ? Set.of() : graph.transitiveDependenciesOf(definition);
-        if (!recorded.isEmpty()) {
-            // the beans it was actually made from
-            for (BeanDefinition<?> dependency : recorded) {
-                types.add(dependency.getBeanType());
-            }
-            return types;
+        if (recorded.isEmpty()) {
+            return declared(definition);
         }
-        // a bean the context adopted from a previous generation has no dependencies recorded in this one: the beans it
-        // was created with are followed through their definitions, resolved with the qualifier of the bean that receives
-        // them, as an @EachBean model receives the builder of its own name
-        Set<BeanDefinition<?>> visited = new HashSet<>();
+        Set<Class<?>> types = new LinkedHashSet<>();
+        types.add(definition.getBeanType());
+        for (BeanDefinition<?> dependency : recorded) {
+            types.add(dependency.getBeanType());
+        }
+        return new MadeFrom(types, recorded);
+    }
+
+    /**
+     * The beans the bean of a definition is created with, followed through the definitions: their constructors, injected
+     * methods and fields, resolved with the qualifier of the bean that receives them, as an @EachBean model receives the
+     * builder of its own name, and the elements of what they receive in a collection, such as listeners.
+     */
+    private MadeFrom declared(BeanDefinition<?> definition) {
+        Set<Class<?>> types = new LinkedHashSet<>();
+        types.add(definition.getBeanType());
+        Set<BeanDefinition<?>> visited = new LinkedHashSet<>();
         visited.add(definition);
         Deque<BeanDefinition<?>> pending = new ArrayDeque<>(List.of(definition));
         while (!pending.isEmpty()) {
             BeanDefinition<?> receiver = pending.poll();
-            for (Argument<?> argument : receiver.getConstructor().getArguments()) {
-                types.add(argument.getType());
-                for (BeanDefinition<?> candidate : candidates(argument.getType(), receiver.getDeclaredQualifier())) {
+            for (Argument<?> argument : injected(receiver)) {
+                Class<?> type = injectedType(argument);
+                types.add(type);
+                for (BeanDefinition<?> candidate : candidates(type, receiver.getDeclaredQualifier())) {
                     if (visited.add(candidate)) {
                         types.add(candidate.getBeanType());
                         pending.add(candidate);
@@ -134,7 +174,35 @@ final class ApplicationListeners {
                 }
             }
         }
-        return types;
+        return new MadeFrom(types, visited);
+    }
+
+    /**
+     * What a definition receives: the arguments of its constructor, or factory method, of its injected methods, and its
+     * injected fields.
+     */
+    private static List<Argument<?>> injected(BeanDefinition<?> definition) {
+        List<Argument<?>> arguments = new ArrayList<>(List.of(definition.getConstructor().getArguments()));
+        for (MethodInjectionPoint<?, ?> method : definition.getInjectedMethods()) {
+            arguments.addAll(List.of(method.getArguments()));
+        }
+        for (FieldInjectionPoint<?, ?> field : definition.getInjectedFields()) {
+            arguments.add(field.asArgument());
+        }
+        return arguments;
+    }
+
+    /**
+     * The type of the beans an argument receives: that of its elements for a collection, an array or an optional.
+     */
+    private static Class<?> injectedType(Argument<?> argument) {
+        if (argument.isArray()) {
+            return argument.getType().getComponentType();
+        }
+        if (argument.isContainerType() || argument.isOptional()) {
+            return argument.getFirstTypeVariable().<Class<?>>map(Argument::getType).orElse(argument.getType());
+        }
+        return argument.getType();
     }
 
     /**
@@ -159,5 +227,14 @@ final class ApplicationListeners {
      * @param listened The type it listens to
      */
     private record Listener(Class<?> type, Class<?> listened) {
+    }
+
+    /**
+     * What a bean was made from.
+     *
+     * @param types The types of the beans, and of what they received
+     * @param beans The definitions of the beans
+     */
+    private record MadeFrom(Set<Class<?>> types, Set<BeanDefinition<?>> beans) {
     }
 }
