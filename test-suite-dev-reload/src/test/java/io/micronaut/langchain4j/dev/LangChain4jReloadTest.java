@@ -49,6 +49,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -155,6 +156,35 @@ class LangChain4jReloadTest {
                 public ChatResponse chat(ChatRequest request) {
                     return delegate.chat(request);
                 }
+            }
+        }
+        """;
+
+    private static final String FAILING = """
+        package example;
+
+        import io.micronaut.context.annotation.Context;
+
+        @Context
+        public class Failing {
+            public Failing() {
+                throw new IllegalStateException("this generation does not start");
+            }
+        }
+        """;
+
+    private static final String FAILING_ON_STARTUP = """
+        package example;
+
+        import io.micronaut.context.event.ApplicationEventListener;
+        import io.micronaut.context.event.StartupEvent;
+        import jakarta.inject.Singleton;
+
+        @Singleton
+        public class FailingOnStartup implements ApplicationEventListener<StartupEvent> {
+            @Override
+            public void onApplicationEvent(StartupEvent event) {
+                throw new IllegalStateException("this generation does not start");
             }
         }
         """;
@@ -445,6 +475,66 @@ class LangChain4jReloadTest {
             model = null;
             decorated = null;
             delegate = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void aModelALibraryWrapsIsCreatedAgainWhenTheNextGenerationAddsAListenerToItsBuilder() {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            harness.property("langchain4j.ollama.base-url", "http://localhost:11434");
+            harness.property("langchain4j.ollama.model-name", "test");
+            harness.property("test.http-client", "jdk");
+            harness.property("test.library-decorator", "true");
+            harness.source("example.Greeter", GREETER.formatted("first"));
+            harness.start();
+            ChatModel model = ((LibraryModelDecorator.Decorated) harness.context().getBean(ChatModel.class)).delegate();
+
+            harness.source("example.Greeter", GREETER.formatted("second"));
+            harness.reload();
+            assertSame(model, ((LibraryModelDecorator.Decorated) harness.context().getBean(ChatModel.class)).delegate(),
+                "a listener of a library does not keep the model it wraps from being retained");
+
+            harness.source("example.BuilderListener", BUILDER_LISTENER);
+            harness.reload();
+            ChatModel recreated = ((LibraryModelDecorator.Decorated) harness.context().getBean(ChatModel.class)).delegate();
+            assertNotSame(model, recreated, "the wrapped model never received what the new listener gives its builder");
+            assertTrue(customized(harness.context()) > 0, "the model is created again from a builder the listener customized");
+            model = null;
+            recreated = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void aRetainedModelIsCreatedAgainWhenTheAttemptAfterAFailedStartAddsAListenerToItsBuilder() {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            harness.property("langchain4j.ollama.base-url", "http://localhost:11434");
+            harness.property("langchain4j.ollama.model-name", "test");
+            harness.property("test.http-client", "jdk");
+            harness.source("example.Greeter", GREETER.formatted("first"));
+            harness.start();
+            ChatModel model = harness.context().getBean(ChatModel.class);
+
+            // the next generation fails to start, after it adopted the model, which it hands back
+            harness.source("example.Failing", FAILING);
+            assertThrows(IllegalStateException.class, harness::reload);
+
+            // and so does the attempt after, as it announces its start
+            harness.deleteSource("example.Failing");
+            harness.source("example.FailingOnStartup", FAILING_ON_STARTUP);
+            assertThrows(IllegalStateException.class, harness::reload);
+
+            harness.deleteSource("example.FailingOnStartup");
+            harness.source("example.BuilderListener", BUILDER_LISTENER);
+            harness.reload();
+            ChatModel recreated = harness.context().getBean(ChatModel.class);
+            assertNotSame(model, recreated, "the retained model never received what the new listener gives its builder");
+            assertTrue(customized(harness.context()) > 0, "the model is created again from a builder the listener customized");
+            model = null;
+            recreated = null;
 
             ReloadTck.assertRetiredGenerationsCollected(harness);
         }

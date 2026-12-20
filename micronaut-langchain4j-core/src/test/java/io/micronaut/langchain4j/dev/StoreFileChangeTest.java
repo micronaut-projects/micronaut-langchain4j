@@ -19,6 +19,7 @@ import io.micronaut.context.reload.ResourceKind;
 import io.micronaut.context.watch.ResourceChange;
 import org.junit.jupiter.api.Test;
 
+import java.net.URI;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -36,28 +37,41 @@ class StoreFileChangeTest {
     private static final Path SECOND = Path.of("/project/second").toAbsolutePath();
     private static final Path LOADED = FIRST.resolve("stores/docs.json");
     private static final Path SHADOWED = SECOND.resolve("stores/docs.json");
+    private static final URI LOADED_URI = LOADED.toUri();
+    private static final URI SHADOWED_URI = SHADOWED.toUri();
+    private static final URI IN_JAR = URI.create("jar:" + FIRST.resolve("lib.jar").toUri() + "!/stores/docs.json");
 
     @Test
     void theFileTheStoreWasReadFromReadsItAgain() {
-        assertTrue(DevelopmentAiServicesReloader.affects(changed(LOADED), PATH, LOADED, LOADED));
-        assertTrue(DevelopmentAiServicesReloader.affects(removed(LOADED), PATH, LOADED, SHADOWED), "the shadowed copy is read now");
+        assertTrue(DevelopmentAiServicesReloader.affects(changed(LOADED), PATH, LOADED_URI, LOADED_URI));
+        assertTrue(DevelopmentAiServicesReloader.affects(removed(LOADED), PATH, LOADED_URI, SHADOWED_URI), "the shadowed copy is read now");
     }
 
     @Test
     void aShadowedCopyOfTheSamePathLeavesTheStore() {
-        assertFalse(DevelopmentAiServicesReloader.affects(changed(SHADOWED), PATH, LOADED, LOADED));
-        assertFalse(DevelopmentAiServicesReloader.affects(removed(SHADOWED), PATH, LOADED, LOADED));
+        assertFalse(DevelopmentAiServicesReloader.affects(changed(SHADOWED), PATH, LOADED_URI, LOADED_URI));
+        assertFalse(DevelopmentAiServicesReloader.affects(removed(SHADOWED), PATH, LOADED_URI, LOADED_URI));
     }
 
     @Test
     void aNewCopyThatShadowsTheFileReadsTheStoreAgain() {
-        assertTrue(DevelopmentAiServicesReloader.affects(changed(SHADOWED), PATH, LOADED, SHADOWED));
+        assertTrue(DevelopmentAiServicesReloader.affects(changed(SHADOWED), PATH, LOADED_URI, SHADOWED_URI));
+    }
+
+    @Test
+    void aFileOfTheSamePathLeavesAStoreReadFromAJarThatStillWins() {
+        assertFalse(DevelopmentAiServicesReloader.affects(changed(SHADOWED), PATH, IN_JAR, IN_JAR));
+        assertFalse(DevelopmentAiServicesReloader.affects(removed(SHADOWED), PATH, IN_JAR, IN_JAR));
+        assertTrue(DevelopmentAiServicesReloader.affects(changed(SHADOWED), PATH, IN_JAR, SHADOWED_URI), "a new copy that shadows the JAR");
+        Path archive = FIRST.resolve("lib.jar");
+        assertTrue(DevelopmentAiServicesReloader.affects(changed(archive), PATH, IN_JAR, IN_JAR), "the JAR replaced");
+        assertTrue(DevelopmentAiServicesReloader.affects(removed(archive), PATH, IN_JAR, null), "the JAR removed");
     }
 
     @Test
     void withoutTheFileItWasReadFromAnyCopyRemovedReadsItAgain() {
-        assertFalse(DevelopmentAiServicesReloader.affects(changed(SHADOWED), PATH, null, LOADED));
-        assertTrue(DevelopmentAiServicesReloader.affects(removed(SHADOWED), PATH, null, LOADED));
+        assertFalse(DevelopmentAiServicesReloader.affects(changed(SHADOWED), PATH, null, LOADED_URI));
+        assertTrue(DevelopmentAiServicesReloader.affects(removed(SHADOWED), PATH, null, LOADED_URI));
         // nothing resolved: any copy of the path under a root
         assertTrue(DevelopmentAiServicesReloader.affects(changed(SHADOWED), PATH, null, null));
         assertFalse(DevelopmentAiServicesReloader.affects(changed(SECOND.resolve("archive/stores/docs.json")), PATH, null, null));

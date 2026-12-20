@@ -34,6 +34,7 @@ import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
 import io.micronaut.core.value.PropertyResolver;
 import io.micronaut.inject.BeanDefinition;
+import io.micronaut.inject.BeanIdentifier;
 import io.micronaut.inject.FieldInjectionPoint;
 import io.micronaut.inject.MethodInjectionPoint;
 import jakarta.inject.Inject;
@@ -99,7 +100,7 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy, Applicati
      * The beans of this module that a context retained as it stopped, which the next generation checks: each held
      * weakly, so that one no context adopted does not keep its generation reachable.
      */
-    private static final Queue<WeakReference<Object>> RETAINED = new ConcurrentLinkedQueue<>();
+    private static final Queue<Candidate> RETAINED = new ConcurrentLinkedQueue<>();
     private static final Class<?>[] CONTEXT_BOUND = {
         BeanLocator.class,
         BeanProvider.class,
@@ -112,7 +113,7 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy, Applicati
     private final Predicate<Class<?>> isApplicationClass;
     private @Nullable ApplicationListeners listeners;
     // guarded by this: the beans this policy left to the context as it stops, which it may retain
-    private final List<WeakReference<Object>> abstained = new ArrayList<>();
+    private final List<Candidate> abstained = new ArrayList<>();
 
     /**
      * @param beanContext The context, whose definitions, listeners and dependency graph tell how a bean was made
@@ -144,7 +145,7 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy, Applicati
         if (reason == null) {
             // the next generation checks it against its own listeners, should the context retain it
             synchronized (this) {
-                abstained.add(new WeakReference<>(registration.bean()));
+                abstained.add(new Candidate(new WeakReference<>(registration.bean()), new WeakReference<>(registration.getIdentifier()), new WeakReference<>(definition.getBeanType())));
             }
             return Decision.ABSTAIN;
         }
@@ -168,14 +169,17 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy, Applicati
         }
         // decides, when no listener asked before: false when the stop retains nothing, as on a close
         retaining.isRetainedOnStop(this);
-        List<WeakReference<Object>> left;
+        List<Candidate> left;
         synchronized (this) {
             left = List.copyOf(abstained);
             abstained.clear();
         }
-        for (WeakReference<Object> candidate : left) {
-            Object bean = candidate.get();
+        for (Candidate candidate : left) {
+            Object bean = candidate.bean().get();
             if (bean != null && retaining.isRetainedOnStop(bean)) {
+                // retained again: it replaces what an earlier generation recorded of the same registration
+                BeanIdentifier identifier = candidate.identifier().get();
+                RETAINED.removeIf(recorded -> recorded.identifier().get() == identifier);
                 RETAINED.add(candidate);
             }
         }
@@ -185,11 +189,11 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy, Applicati
      * Creates again, as a generation starts, the models and stores it adopted from the previous one that a listener of
      * the application customizes: the previous generation would have refused to retain them had it seen that listener,
      * so it is new in this one, and the bean never received what it gives. They are the beans the previous generation
-     * retained that this policy left to it, which this context claimed as it adopted them, as they are or wrapped by one
-     * of its listeners; any other is left alone.
+     * retained that this policy left to it, which this context adopted, as they are or wrapped by the listeners of either
+     * generation; any other is left alone.
      *
      * @param context The context of the generation that starts
-     * @param adopted The registrations of the beans this context claimed, which hold them as its listeners left them
+     * @param adopted The registrations of the beans this context adopted, which hold them as its listeners left them
      * @return The beans created again, for the log
      */
     static List<String> recreateCustomizedRetained(WatchableBeanContext context, List<BeanRegistration<?>> adopted) {
@@ -211,28 +215,33 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy, Applicati
     }
 
     /**
-     * Takes an instance a context adopts when it is one the previous generation retained that this policy left to it:
-     * asked by the {@link RetainedAdoptions} of the context that adopts it, as the context applies its listeners to the
-     * instance it adopted, before any of them wraps it, so that no other context claims it. One collected, which no
-     * context adopted, is dropped on the way.
+     * The beans the previous generation retained that this policy left to it, which a context adopted: those its
+     * singletons are registered under, as the identifier of a retained registration is that of the registration that
+     * adopts it, wrapped or not by the listeners of either generation. They stay candidates, so that a start that fails,
+     * which hands them back, leaves them to the next attempt, until the next stop records them again, or their
+     * registration is gone: one collected, which no context adopted, or one created again, is dropped on the way.
      *
-     * @param bean An instance a context adopted, or created
-     * @return Whether it is one of those beans
+     * @param context The context of the generation that starts
+     * @return The registrations the context adopted them under, which hold them as its listeners left them
      */
-    static boolean claim(Object bean) {
-        if (RETAINED.isEmpty()) {
-            return false;
-        }
-        for (Iterator<WeakReference<Object>> candidates = RETAINED.iterator(); candidates.hasNext(); ) {
-            Object candidate = candidates.next().get();
-            if (candidate == null) {
+    static List<BeanRegistration<?>> adoptedBy(BeanContext context) {
+        List<BeanRegistration<?>> adopted = new ArrayList<>();
+        for (Iterator<Candidate> candidates = RETAINED.iterator(); candidates.hasNext(); ) {
+            Candidate candidate = candidates.next();
+            BeanIdentifier identifier = candidate.identifier().get();
+            Class<?> type = candidate.type().get();
+            if (identifier == null || type == null) {
                 candidates.remove();
-            } else if (candidate == bean) {
-                candidates.remove();
-                return true;
+                continue;
+            }
+            for (BeanRegistration<?> registration : context.getActiveBeanRegistrations(type)) {
+                if (registration.getIdentifier() == identifier) {
+                    adopted.add(registration);
+                    break;
+                }
             }
         }
-        return false;
+        return adopted;
     }
 
     /**
@@ -318,5 +327,17 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy, Applicati
             loaders.add(loader);
         }
         return type -> type.getClassLoader() == null || loaders.contains(type.getClassLoader());
+    }
+
+    /**
+     * A bean this policy left to the context as it stopped: the bean, by which the context tells whether it retains it,
+     * the identifier of its registration, which the context that adopts it registers it under, and the type of its
+     * definition, a type of LangChain4j. Each is held weakly, as the queue outlives generations.
+     *
+     * @param bean The bean
+     * @param identifier The identifier of its registration
+     * @param type The type of its definition
+     */
+    private record Candidate(WeakReference<Object> bean, WeakReference<BeanIdentifier> identifier, WeakReference<Class<?>> type) {
     }
 }
