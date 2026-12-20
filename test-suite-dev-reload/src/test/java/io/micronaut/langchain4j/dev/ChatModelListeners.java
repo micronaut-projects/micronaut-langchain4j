@@ -16,9 +16,12 @@
 package io.micronaut.langchain4j.dev;
 
 import dev.langchain4j.model.chat.listener.ChatModelListener;
+import dev.langchain4j.model.chat.listener.ChatModelRequestContext;
 import io.micronaut.context.annotation.Requires;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
+
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Chat model listeners, which the configuration of every model receives, whatever its name: one named as a model is,
@@ -30,12 +33,18 @@ final class ChatModelListeners {
     }
 
     /**
-     * A listener named as the model {@code other} is.
+     * A listener named as the model {@code other} is, which counts the requests it sees.
      */
     @Singleton
     @Named("other")
     @Requires(property = "test.chat-model-listeners", value = "true")
     static class OfTheName implements ChatModelListener {
+        static final AtomicInteger REQUESTS = new AtomicInteger();
+
+        @Override
+        public void onRequest(ChatModelRequestContext requestContext) {
+            REQUESTS.incrementAndGet();
+        }
     }
 
     /**

@@ -21,12 +21,14 @@ import io.micronaut.context.BeanLocator;
 import io.micronaut.context.BeanProvider;
 import io.micronaut.context.BeanRegistration;
 import io.micronaut.context.ConfigurableBeanContext;
+import io.micronaut.context.Qualifier;
 import io.micronaut.context.WatchableBeanContext;
 import io.micronaut.context.annotation.Retain;
 import io.micronaut.context.env.DevelopmentActive;
 import io.micronaut.context.event.ApplicationEventListener;
 import io.micronaut.context.event.ApplicationEventPublisher;
 import io.micronaut.context.event.ShutdownEvent;
+import io.micronaut.context.exceptions.NonUniqueBeanException;
 import io.micronaut.context.reload.BeanRetentionPolicy;
 import io.micronaut.context.reload.RetainingBeanContext;
 import io.micronaut.core.annotation.AnnotationMetadata;
@@ -205,7 +207,7 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy, Applicati
         List<String> recreated = new ArrayList<>();
         for (BeanRegistration<?> registration : adopted) {
             String reason = listeners.customizingAdopted(registration.getBeanDefinition());
-            if (reason != null && context.recreate(registration.bean())) {
+            if (reason != null && recreate(context, registration, listeners)) {
                 recreated.add(registration.getIdentifier().getName());
                 if (LOG.isDebugEnabled()) {
                     LOG.debug("Created [{}] again, which the restart retained: {}", registration.bean(), reason);
@@ -213,6 +215,35 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy, Applicati
             }
         }
         return recreated;
+    }
+
+    /**
+     * Creates an adopted bean again, after the singletons it receives itself, which the restart retained with it, such as
+     * the builder of a named model, which holds what the previous generation gave it: those are created again first,
+     * from the current state, and the bean with them, as one of their dependents, or else on its own.
+     */
+    private static boolean recreate(WatchableBeanContext context, BeanRegistration<?> registration, ApplicationListeners listeners) {
+        for (BeanDefinition<?> received : listeners.received(registration.getBeanDefinition())) {
+            recreateHeld(context, received);
+        }
+        BeanIdentifier identifier = registration.getIdentifier();
+        for (BeanRegistration<?> active : context.getActiveBeanRegistrations(registration.getBeanDefinition().getBeanType())) {
+            if (active.getIdentifier() == identifier) {
+                return context.recreate(registration.bean());
+            }
+        }
+        // destroyed as a dependent of what it receives: created again when next requested
+        return true;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static void recreateHeld(WatchableBeanContext context, BeanDefinition<?> definition) {
+        try {
+            context.recreate((Argument) Argument.of(definition.getBeanType()), (Qualifier) definition.getDeclaredQualifier());
+        } catch (NonUniqueBeanException e) {
+            // several singletons of its type and qualifier, a prototype for instance, which the restart did not retain
+            LOG.trace("Not recreating [{}]: {}", definition, e.getMessage());
+        }
     }
 
     /**

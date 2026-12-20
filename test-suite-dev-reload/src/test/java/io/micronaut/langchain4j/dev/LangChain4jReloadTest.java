@@ -183,6 +183,27 @@ class LangChain4jReloadTest {
         }
         """;
 
+    /**
+     * A factory of the application that produces a string, the type of values the configuration of a model is bound
+     * from, such as its base URL.
+     */
+    private static final String STRING_FACTORY = """
+        package example;
+
+        import io.micronaut.context.annotation.Factory;
+        import jakarta.inject.Named;
+        import jakarta.inject.Singleton;
+
+        @Factory
+        public class Strings {
+            @Singleton
+            @Named("greeting")
+            String greeting() {
+                return "hello";
+            }
+        }
+        """;
+
     private static final String MODEL_DECORATOR = """
         package example;
 
@@ -642,6 +663,63 @@ class LangChain4jReloadTest {
             assertNotSame(model, recreated, "the retained model never received the new chat model listener");
             assertThrows(RuntimeException.class, () -> recreated.chat("Say hello"));
             assertEquals(1, counted(harness.context(), "example.RequestCounter", "REQUESTS"), "the new listener sees the next call");
+            model = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void aNamedModelIsCreatedAgainWhenTheNextGenerationAddsAChatModelListenerBesideOneOfItsName() {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            // nothing listens on this port: a call fails once the listeners have seen the request
+            harness.property("langchain4j.ollama.base-url", "http://localhost:1");
+            harness.property("langchain4j.ollama.model-name", "test");
+            harness.property("langchain4j.ollama.chat-models.other.model-name", "test");
+            harness.property("test.http-client", "jdk");
+            harness.property("test.chat-model-listeners", "true");
+            harness.source("example.Greeter", GREETER.formatted("first"));
+            harness.start();
+            ChatModel model = harness.context().getBean(ChatModel.class, Qualifiers.byName("other"));
+
+            harness.source("example.Greeter", GREETER.formatted("second"));
+            harness.reload();
+            assertSame(model, harness.context().getBean(ChatModel.class, Qualifiers.byName("other")),
+                "the listeners of a library leave the model retained");
+
+            // the configuration of the model injects every chat model listener, not only the one of its name
+            harness.source("example.RequestCounter", CHAT_MODEL_LISTENER);
+            harness.reload();
+            ChatModel recreated = harness.context().getBean(ChatModel.class, Qualifiers.byName("other"));
+            assertNotSame(model, recreated, "the retained model never received the new chat model listener");
+            int before = ChatModelListeners.OfTheName.REQUESTS.get();
+            assertThrows(RuntimeException.class, () -> recreated.chat("Say hello"));
+            assertEquals(before + 1, ChatModelListeners.OfTheName.REQUESTS.get(), "the listener of its name sees the next call");
+            assertEquals(1, counted(harness.context(), "example.RequestCounter", "REQUESTS"), "the new listener sees the next call");
+            model = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void aStringOfTheApplicationLeavesRetainedTheModelsItsConfigurationValuesAreBoundFor() {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            harness.property("langchain4j.ollama.base-url", "http://localhost:11434");
+            harness.property("langchain4j.ollama.model-name", "test");
+            harness.property("test.http-client", "jdk");
+            harness.source("example.Greeter", GREETER.formatted("first"));
+            harness.source("example.Strings", STRING_FACTORY);
+            harness.start();
+            ChatModel model = harness.context().getBean(ChatModel.class);
+
+            // the base URL and the model name are bound from the configuration, not resolved as beans
+            harness.source("example.Greeter", GREETER.formatted("second"));
+            harness.reload();
+            assertSame(model, harness.context().getBean(ChatModel.class), "the model is retained");
+            harness.source("example.Greeter", GREETER.formatted("third"));
+            harness.reload();
+            assertSame(model, harness.context().getBean(ChatModel.class), "the model is retained again");
             model = null;
 
             ReloadTck.assertRetiredGenerationsCollected(harness);

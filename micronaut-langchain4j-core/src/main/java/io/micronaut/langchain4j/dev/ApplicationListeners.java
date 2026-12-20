@@ -20,8 +20,11 @@ import io.micronaut.context.BeanDependencyGraph;
 import io.micronaut.context.ConfigurableBeanContext;
 import io.micronaut.context.Qualifier;
 import io.micronaut.context.annotation.Parameter;
+import io.micronaut.context.annotation.Property;
+import io.micronaut.context.annotation.Value;
 import io.micronaut.context.event.BeanCreatedEventListener;
 import io.micronaut.context.event.BeanInitializedEventListener;
+import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
 import io.micronaut.inject.BeanDefinition;
@@ -109,6 +112,25 @@ final class ApplicationListeners {
         return customizing(definition, declared(definition));
     }
 
+    /**
+     * The beans of the libraries the bean of a definition receives itself, as its definition declares them, such as the
+     * builder of a model: a restart that retains the bean retains those of them that are singletons with it.
+     *
+     * @param definition The definition
+     * @return The definitions of the beans it receives
+     */
+    List<BeanDefinition<?>> received(BeanDefinition<?> definition) {
+        List<BeanDefinition<?>> received = new ArrayList<>();
+        for (Argument<?> argument : injected(definition)) {
+            for (BeanDefinition<?> candidate : resolve(argument, injectedType(argument), definition)) {
+                if (!isOfApplication(candidate)) {
+                    received.add(candidate);
+                }
+            }
+        }
+        return received;
+    }
+
     private @Nullable String customizing(BeanDefinition<?> definition, MadeFrom madeFrom) {
         for (BeanDefinition<?> bean : madeFrom.beans()) {
             // a bean of the application it received, a chat model listener in the list a configuration injects for
@@ -192,7 +214,14 @@ final class ApplicationListeners {
         for (FieldInjectionPoint<?, ?> field : definition.getInjectedFields()) {
             arguments.add(field.asArgument());
         }
+        // a value bound from the configuration, such as the base URL of a model, is not a bean
+        arguments.removeIf(ApplicationListeners::isBoundFromConfiguration);
         return arguments;
+    }
+
+    private static boolean isBoundFromConfiguration(Argument<?> argument) {
+        AnnotationMetadata metadata = argument.getAnnotationMetadata();
+        return metadata.hasStereotype(Property.class) || metadata.hasStereotype(Value.class);
     }
 
     /**
