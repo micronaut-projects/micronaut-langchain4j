@@ -295,14 +295,10 @@ final class ApplicationListeners {
             }
             return beanContext.getBeanDefinitions((Argument) registered(elements), qualifier);
         }
-        if (isCollectedMap(argument)) {
+        // when whether the context collects beans into a map is not known, what it receives when it does includes the map
+        // bean it would otherwise receive as such, which comes first for a key that is not a name
+        if (isCollectedMap(argument) || isMaybeCollectedMap(argument)) {
             return mapSources(argument, qualifier);
-        }
-        if (isMaybeCollectedMap(argument)) {
-            // whether the context collects beans into it is not known: what it would receive either way is followed
-            Set<BeanDefinition<?>> either = new LinkedHashSet<>(selected(argument, qualifier));
-            either.addAll(mapSources(argument, qualifier));
-            return either;
         }
         if (Stream.class.isAssignableFrom(type)) {
             return beanContext.getBeanDefinitions((Argument) argument.getFirstTypeVariable().orElse(Argument.OBJECT_ARGUMENT), qualifier);
