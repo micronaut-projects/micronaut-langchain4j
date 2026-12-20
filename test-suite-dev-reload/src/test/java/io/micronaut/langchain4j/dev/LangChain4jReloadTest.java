@@ -133,6 +133,32 @@ class LangChain4jReloadTest {
         }
         """;
 
+    private static final String MODEL_DECORATOR = """
+        package example;
+
+        import dev.langchain4j.model.chat.ChatModel;
+        import dev.langchain4j.model.chat.request.ChatRequest;
+        import dev.langchain4j.model.chat.response.ChatResponse;
+        import io.micronaut.context.event.BeanCreatedEvent;
+        import io.micronaut.context.event.BeanCreatedEventListener;
+        import jakarta.inject.Singleton;
+
+        @Singleton
+        public class ModelDecorator implements BeanCreatedEventListener<ChatModel> {
+            @Override
+            public ChatModel onCreated(BeanCreatedEvent<ChatModel> event) {
+                return new Decorated(event.getBean());
+            }
+
+            public record Decorated(ChatModel delegate) implements ChatModel {
+                @Override
+                public ChatResponse chat(ChatRequest request) {
+                    return delegate.chat(request);
+                }
+            }
+        }
+        """;
+
     private static final String ASSISTANT = """
         package example;
 
@@ -393,6 +419,32 @@ class LangChain4jReloadTest {
             assertTrue(customized(harness.context()) > 0, "the model is created again from a builder the listener customized");
             model = null;
             recreated = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void aRetainedModelADecoratorWrapsIsCreatedAgainWhenTheNextGenerationAddsAListenerToItsBuilder() throws ReflectiveOperationException {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            harness.property("langchain4j.ollama.base-url", "http://localhost:11434");
+            harness.property("langchain4j.ollama.model-name", "test");
+            harness.property("test.http-client", "jdk");
+            harness.source("example.Greeter", GREETER.formatted("first"));
+            harness.start();
+            ChatModel model = harness.context().getBean(ChatModel.class);
+
+            // the next generation wraps the model it adopts, and customizes the builder it is made from
+            harness.source("example.ModelDecorator", MODEL_DECORATOR);
+            harness.source("example.BuilderListener", BUILDER_LISTENER);
+            harness.reload();
+            ChatModel decorated = harness.context().getBean(ChatModel.class);
+            Object delegate = type(harness.context(), "example.ModelDecorator$Decorated").getMethod("delegate").invoke(decorated);
+            assertNotSame(model, delegate, "the wrapped model never received what the new listener gives its builder");
+            assertTrue(customized(harness.context()) > 0, "the model is created again from a builder the listener customized");
+            model = null;
+            decorated = null;
+            delegate = null;
 
             ReloadTck.assertRetiredGenerationsCollected(harness);
         }

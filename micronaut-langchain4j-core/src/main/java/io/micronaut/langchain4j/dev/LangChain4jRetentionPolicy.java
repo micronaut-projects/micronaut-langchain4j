@@ -24,8 +24,11 @@ import io.micronaut.context.ConfigurableBeanContext;
 import io.micronaut.context.WatchableBeanContext;
 import io.micronaut.context.annotation.Retain;
 import io.micronaut.context.env.DevelopmentActive;
+import io.micronaut.context.event.ApplicationEventListener;
 import io.micronaut.context.event.ApplicationEventPublisher;
+import io.micronaut.context.event.ShutdownEvent;
 import io.micronaut.context.reload.BeanRetentionPolicy;
+import io.micronaut.context.reload.RetainingBeanContext;
 import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
@@ -78,7 +81,7 @@ import java.util.function.Predicate;
  *
  * <p>A listener the stopping generation does not have, one the next generation adds, is not seen as it stops: the next
  * generation creates again, as it starts, a bean it adopted that such a listener customizes
- * ({@link #recreateCustomizedRetained(WatchableBeanContext)}).</p>
+ * ({@link #recreateCustomizedRetained(WatchableBeanContext, List)}).</p>
  *
  * <p>It abstains on any other bean. It runs in development mode only, as a context stops for a restart, and never on
  * a request.</p>
@@ -89,14 +92,14 @@ import java.util.function.Predicate;
 @Internal
 @Singleton
 @DevelopmentActive
-final class LangChain4jRetentionPolicy implements BeanRetentionPolicy {
+final class LangChain4jRetentionPolicy implements BeanRetentionPolicy, ApplicationEventListener<ShutdownEvent> {
 
     private static final Logger LOG = LoggerFactory.getLogger(LangChain4jRetentionPolicy.class);
     /**
-     * The beans this policy left to the context as a context stopped, which the next generation checks: held weakly, so
-     * that one no context adopted does not keep its generation reachable.
+     * The beans of this module that a context retained as it stopped, which the next generation checks: each held
+     * weakly, so that one no context adopted does not keep its generation reachable.
      */
-    private static final Queue<WeakReference<Object>> LEFT_TO_CONTEXT = new ConcurrentLinkedQueue<>();
+    private static final Queue<WeakReference<Object>> RETAINED = new ConcurrentLinkedQueue<>();
     private static final Class<?>[] CONTEXT_BOUND = {
         BeanLocator.class,
         BeanProvider.class,
@@ -108,6 +111,8 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy {
     private final BeanContext beanContext;
     private final Predicate<Class<?>> isApplicationClass;
     private @Nullable ApplicationListeners listeners;
+    // guarded by this: the beans this policy left to the context as it stops, which it may retain
+    private final List<WeakReference<Object>> abstained = new ArrayList<>();
 
     /**
      * @param beanContext The context, whose definitions, listeners and dependency graph tell how a bean was made
@@ -138,7 +143,9 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy {
         }
         if (reason == null) {
             // the next generation checks it against its own listeners, should the context retain it
-            LEFT_TO_CONTEXT.add(new WeakReference<>(registration.bean()));
+            synchronized (this) {
+                abstained.add(new WeakReference<>(registration.bean()));
+            }
             return Decision.ABSTAIN;
         }
         if (LOG.isDebugEnabled()) {
@@ -148,25 +155,50 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy {
     }
 
     /**
+     * Records, as the context stops, which of the beans this policy left to it the context retains: the next generation
+     * checks those it adopted. The first question to the context decides what it retains, as it asks the policies, so
+     * what this policy left to it is known once it has answered.
+     *
+     * @param event The stop of the context
+     */
+    @Override
+    public void onApplicationEvent(ShutdownEvent event) {
+        if (!(beanContext instanceof RetainingBeanContext retaining)) {
+            return;
+        }
+        // decides, when no listener asked before: false when the stop retains nothing, as on a close
+        retaining.isRetainedOnStop(this);
+        List<WeakReference<Object>> left;
+        synchronized (this) {
+            left = List.copyOf(abstained);
+            abstained.clear();
+        }
+        for (WeakReference<Object> candidate : left) {
+            Object bean = candidate.get();
+            if (bean != null && retaining.isRetainedOnStop(bean)) {
+                RETAINED.add(candidate);
+            }
+        }
+    }
+
+    /**
      * Creates again, as a generation starts, the models and stores it adopted from the previous one that a listener of
      * the application customizes: the previous generation would have refused to retain them had it seen that listener,
-     * so it is new in this one, and the bean never received what it gives. They are the beans the previous generation's
-     * policy left to the context, which this one adopted; any other is left alone.
+     * so it is new in this one, and the bean never received what it gives. They are the beans the previous generation
+     * retained that this policy left to it, which this context claimed as it adopted them, as they are or wrapped by one
+     * of its listeners; any other is left alone.
      *
      * @param context The context of the generation that starts
+     * @param adopted The registrations of the beans this context claimed, which hold them as its listeners left them
      * @return The beans created again, for the log
      */
-    static List<String> recreateCustomizedRetained(WatchableBeanContext context) {
-        ApplicationListeners listeners = null;
+    static List<String> recreateCustomizedRetained(WatchableBeanContext context, List<BeanRegistration<?>> adopted) {
+        if (adopted.isEmpty()) {
+            return List.of();
+        }
+        ApplicationListeners listeners = new ApplicationListeners(context, runtimeClassPredicate().negate());
         List<String> recreated = new ArrayList<>();
-        for (Iterator<WeakReference<Object>> candidates = LEFT_TO_CONTEXT.iterator(); candidates.hasNext(); ) {
-            BeanRegistration<Object> registration = claim(context, candidates);
-            if (registration == null) {
-                continue;
-            }
-            if (listeners == null) {
-                listeners = new ApplicationListeners(context, runtimeClassPredicate().negate());
-            }
+        for (BeanRegistration<?> registration : adopted) {
             String reason = listeners.customizing(registration.getBeanDefinition());
             if (reason != null && context.recreate(registration.bean())) {
                 recreated.add(registration.getIdentifier().getName());
@@ -179,20 +211,28 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy {
     }
 
     /**
-     * Takes the next candidate from the queue when the context adopted it; one collected, which no context adopted, is
-     * dropped, and one this context did not adopt is left for the context that did, which may be starting meanwhile.
+     * Takes an instance a context adopts when it is one the previous generation retained that this policy left to it:
+     * asked by the {@link RetainedAdoptions} of the context that adopts it, as the context applies its listeners to the
+     * instance it adopted, before any of them wraps it, so that no other context claims it. One collected, which no
+     * context adopted, is dropped on the way.
      *
-     * @param context The context of the generation that starts
-     * @param candidates The candidates, at the next one
-     * @return The registration the context adopted the candidate under, or null when it did not adopt it
+     * @param bean An instance a context adopted, or created
+     * @return Whether it is one of those beans
      */
-    private static @Nullable BeanRegistration<Object> claim(WatchableBeanContext context, Iterator<WeakReference<Object>> candidates) {
-        Object bean = candidates.next().get();
-        BeanRegistration<Object> registration = bean == null ? null : context.findBeanRegistration(bean).orElse(null);
-        if (bean == null || registration != null) {
-            candidates.remove();
+    static boolean claim(Object bean) {
+        if (RETAINED.isEmpty()) {
+            return false;
         }
-        return registration;
+        for (Iterator<WeakReference<Object>> candidates = RETAINED.iterator(); candidates.hasNext(); ) {
+            Object candidate = candidates.next().get();
+            if (candidate == null) {
+                candidates.remove();
+            } else if (candidate == bean) {
+                candidates.remove();
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

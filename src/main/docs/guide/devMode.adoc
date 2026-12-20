@@ -17,7 +17,7 @@ The module decides from how the bean was made, as the context knows it: the bean
 * a bean that a `BeanCreatedEventListener` or `BeanInitializedEventListener` of the application applies to, such as the model builder, whatever the listener gave it: what a listener adds, a chat model listener for example, is not injected, so the context does not see it;
 * a bean that received the context, a provider, the environment or the event publisher, which resolve through the stopped context.
 
-A listener that the restarted application adds, which the generation that retained the model did not have, is applied too: the new generation creates the model again from a builder the listener customizes.
+A listener that the restarted application adds, which the generation that retained the model did not have, is applied too: the new generation creates the model again from a builder the listener customizes, also when another listener of the application wraps the retained model. A listener that customizes the builder of one named model leaves the others retained.
 
 The models of a provider of another library, which uses the module's `@Lang4jConfig` to generate its factories, are checked in the same way.
 What LangChain4j loads from the application itself, such as a service provider the application declares, is not seen by either.
@@ -35,7 +35,7 @@ An AI service is built on its first call, from the tools, models, chat memory an
 Without a restart:
 
 * A `@Tool` method or an `@AiService` added, removed or replaced, or a reload that retires a class loader, builds the AI services again on their next call, with the current tools.
-* A change of the file an in-memory embedding store is read from (`langchain4j.in-memory.embedding-stores.*.path`) recreates that store, and builds the AI services again. A store read from its inline JSON (`langchain4j.in-memory.embedding-stores.*.json`), which wins over the file, is not recreated, and neither is a store when another file of the same name changes in another directory: the embeddings the application added to it are kept.
+* A change of the file an in-memory embedding store is read from (`langchain4j.in-memory.embedding-stores.*.path`) recreates that store, and builds the AI services again. A store read from its inline JSON (`langchain4j.in-memory.embedding-stores.*.json`), which wins over the file, is not recreated, and neither is a store when another file of the same name changes in another directory, such as a copy of a classpath file in another resource root that the copy the store was read from shadows: the embeddings the application added to it are kept.
 
 An `@AgenticService` is built on its first call too. Without a restart, the same changes build it again on its next call, and so does an `@AgenticService` added, removed or replaced.
 

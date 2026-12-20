@@ -18,6 +18,7 @@ package io.micronaut.langchain4j.dev;
 import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.service.AiServices;
 import dev.langchain4j.store.embedding.EmbeddingStore;
+import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.BeanContext;
 import io.micronaut.context.BeanRegistration;
 import io.micronaut.context.WatchableBeanContext;
@@ -48,11 +49,17 @@ import org.slf4j.LoggerFactory;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.net.URISyntaxException;
+import java.net.URL;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.ConcurrentModificationException;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Keeps the AI services in step with the application in development mode, without a restart. It exists only in
@@ -82,7 +89,7 @@ import java.util.Set;
  *
  * <p>As the next generation starts, before its other eager beans, a model or a store that a restart retained is
  * created again when a listener of the application, new in this generation, customizes what it is made from: the
- * generation that retained it could not see that listener ({@link LangChain4jRetentionPolicy#recreateCustomizedRetained(WatchableBeanContext)}).</p>
+ * generation that retained it could not see that listener ({@link LangChain4jRetentionPolicy#recreateCustomizedRetained(WatchableBeanContext, List)}).</p>
  *
  * <p>Prompt templates that an AI service reads from a resource ({@code fromResource}) are read by LangChain4j on each
  * call, so they need nothing here. Each bean is recreated through {@link WatchableBeanContext#recreate(Object)}; a
@@ -105,11 +112,17 @@ final class DevelopmentAiServicesReloader {
     private final BeanContext beanContext;
     private volatile boolean anyTools;
     private volatile boolean anyServices;
+    /**
+     * The file each store path resolved to as last seen, the one the store was read from: a copy of the same path in
+     * another root, which the resource lookup shadows, is not.
+     */
+    private final Map<String, Path> loadedFiles = new ConcurrentHashMap<>();
 
     /**
      * @param beanContext The context, watched when it can be
+     * @param adoptions The beans of LangChain4j this context adopted from the previous generation
      */
-    DevelopmentAiServicesReloader(BeanContext beanContext) {
+    DevelopmentAiServicesReloader(BeanContext beanContext, RetainedAdoptions adoptions) {
         this.beanContext = beanContext;
         if (beanContext instanceof WatchableBeanContext watchable) {
             watchable.methods(Tool.class).watch(new ToolsWatcher());
@@ -117,7 +130,7 @@ final class DevelopmentAiServicesReloader {
             watchable.classChanges().watch(new ClassWatcher());
             watchable.resources(ResourceKind.CONFIG).watch(new StoreFilesWatcher());
             // first of the eager beans, so that none of them, nor a startup listener, receives a model created again here
-            List<String> recreated = LangChain4jRetentionPolicy.recreateCustomizedRetained(watchable);
+            List<String> recreated = LangChain4jRetentionPolicy.recreateCustomizedRetained(watchable, adoptions.drain());
             if (!recreated.isEmpty()) {
                 rebuildServices("a listener of the application new in this generation customizes the retained " + recreated);
             }
@@ -154,13 +167,21 @@ final class DevelopmentAiServicesReloader {
     }
 
     private void onStoreFiles(ResourceChange change) {
-        if (change.initial() || !(beanContext instanceof WatchableBeanContext context)) {
+        if (!(beanContext instanceof WatchableBeanContext context)) {
             return;
         }
         List<String> stores = new ArrayList<>();
+        // by path, as several stores may read the same file: what each path resolved to before this change, and now
+        Map<String, Optional<Path>> loaded = new HashMap<>();
+        Map<String, Optional<Path>> current = new HashMap<>();
         for (BeanRegistration<InMemoryEmbeddingStoreConfig> registration : beanContext.getBeanRegistrations(InMemoryEmbeddingStoreConfig.class)) {
             String path = readFrom(registration.bean());
-            if (path != null && affects(change, path)) {
+            if (path == null) {
+                continue;
+            }
+            Path now = current.computeIfAbsent(path, p -> Optional.ofNullable(resolve(p))).orElse(null);
+            Path before = loaded.computeIfAbsent(path, p -> Optional.ofNullable(now == null ? loadedFiles.get(p) : loadedFiles.put(p, now))).orElse(null);
+            if (!change.initial() && affects(change, path, before, now)) {
                 stores.add(registration.getIdentifier().getName());
             }
         }
@@ -191,10 +212,39 @@ final class DevelopmentAiServicesReloader {
     }
 
     /**
-     * Whether a change touched the file of a store: a classpath path is the path of the changed file relative to one
-     * of the roots of the change, a file path the changed file itself.
+     * The file a store path resolves to now, as the factory reads it.
+     *
+     * @param configuredPath The configured path
+     * @return The file, or null when it is not a file, or cannot be resolved
      */
-    private static boolean affects(ResourceChange change, String configuredPath) {
+    private @Nullable Path resolve(String configuredPath) {
+        if (!(beanContext instanceof ApplicationContext applicationContext)) {
+            return null;
+        }
+        URL url = applicationContext.getEnvironment().getResource(configuredPath).orElse(null);
+        if (url == null || !"file".equals(url.getProtocol())) {
+            return null;
+        }
+        try {
+            return Path.of(url.toURI()).toAbsolutePath().normalize();
+        } catch (URISyntaxException | IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Whether a change touched the file of a store. A file path is the changed file itself. A classpath path is the file
+     * it was read from, or the one it resolves to now, should a new copy shadow it; a copy of the same path in another
+     * root, which the resource lookup shadows, is not. When neither is known, any file of that path relative to one of
+     * the roots of the change is.
+     *
+     * @param change The change
+     * @param configuredPath The configured path of the store
+     * @param loaded The file the store was read from, when known
+     * @param current The file the path resolves to now, when known
+     * @return Whether the store is read again
+     */
+    static boolean affects(ResourceChange change, String configuredPath, @Nullable Path loaded, @Nullable Path current) {
         if (configuredPath.startsWith(FILE_PREFIX)) {
             String file = configuredPath.substring(FILE_PREFIX.length());
             if (file.isEmpty()) {
@@ -211,7 +261,15 @@ final class DevelopmentAiServicesReloader {
             return false;
         }
         Path relative = Path.of(resource).normalize();
-        return isResource(change.roots(), change.changed(), relative) || isResource(change.roots(), change.removed(), relative);
+        if (loaded == null && current == null) {
+            return isResource(change.roots(), change.changed(), relative) || isResource(change.roots(), change.removed(), relative);
+        }
+        boolean touched = current != null && isFile(change.changed(), current);
+        if (loaded != null) {
+            return touched || isFile(change.changed(), loaded) || isFile(change.removed(), loaded);
+        }
+        // the file it was read from is not known: a copy removed may have been it
+        return touched || isResource(change.roots(), change.removed(), relative);
     }
 
     private static boolean isFile(List<Path> paths, Path file) {

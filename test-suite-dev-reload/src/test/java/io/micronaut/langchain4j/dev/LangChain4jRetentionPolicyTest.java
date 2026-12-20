@@ -20,12 +20,14 @@ import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.BeanRegistration;
 import io.micronaut.context.reload.BeanRetentionPolicy.Decision;
 import io.micronaut.inject.BeanIdentifier;
+import io.micronaut.inject.qualifiers.Qualifiers;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 
 /**
  * The retention policy of the module decides from how a model was made, as the context knows it, and never reads what
@@ -56,6 +58,23 @@ class LangChain4jRetentionPolicyTest {
             assertEquals(Decision.ABSTAIN, new LangChain4jRetentionPolicy(context).decide(registration));
             // as a class of the application, which a restart replaces, it keeps the model from being retained
             assertEquals(Decision.REFUSE, new LangChain4jRetentionPolicy(context, type -> type == OllamaBuilderListener.class).decide(registration));
+        }
+    }
+
+    @Test
+    void aListenerOfANamedModelLeavesThePrimaryModelToTheContext() {
+        Map<String, Object> properties = Map.of(
+            "test.http-client", "jdk",
+            "test.named-listener", "true",
+            "langchain4j.ollama.chat-models.other.model-name", "test");
+        try (ApplicationContext context = context(properties)) {
+            LangChain4jRetentionPolicy policy = new LangChain4jRetentionPolicy(context, type -> type == NamedOllamaConfigurationListener.class);
+            BeanRegistration<?> primary = context.findBeanRegistration(context.getBean(ChatModel.class)).orElseThrow();
+            BeanRegistration<?> named = context.findBeanRegistration(context.getBean(ChatModel.class, Qualifiers.byName("other"))).orElseThrow();
+            assertNotSame(primary.bean(), named.bean());
+            // the primary model is made from the default configuration, which the listener does not apply to
+            assertEquals(Decision.ABSTAIN, policy.decide(primary));
+            assertEquals(Decision.REFUSE, policy.decide(named));
         }
     }
 
