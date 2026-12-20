@@ -134,6 +134,55 @@ class LangChain4jReloadTest {
         }
         """;
 
+    /**
+     * A listener of the application that customizes the HTTP client builder the configuration of the Ollama chat model
+     * receives through an injected method, and counts it.
+     */
+    private static final String HTTP_CLIENT_LISTENER = """
+        package example;
+
+        import dev.langchain4j.http.client.HttpClientBuilder;
+        import io.micronaut.context.event.BeanCreatedEvent;
+        import io.micronaut.context.event.BeanCreatedEventListener;
+        import jakarta.inject.Singleton;
+        import java.time.Duration;
+        import java.util.concurrent.atomic.AtomicInteger;
+
+        @Singleton
+        public class HttpClientListener implements BeanCreatedEventListener<HttpClientBuilder> {
+            public static final AtomicInteger CUSTOMIZED = new AtomicInteger();
+
+            @Override
+            public HttpClientBuilder onCreated(BeanCreatedEvent<HttpClientBuilder> event) {
+                CUSTOMIZED.incrementAndGet();
+                return event.getBean().connectTimeout(Duration.ofSeconds(1));
+            }
+        }
+        """;
+
+    /**
+     * A chat model listener of the application, which the configuration of the Ollama chat model receives in the list
+     * of listeners it injects, and which counts the requests it sees.
+     */
+    private static final String CHAT_MODEL_LISTENER = """
+        package example;
+
+        import dev.langchain4j.model.chat.listener.ChatModelListener;
+        import dev.langchain4j.model.chat.listener.ChatModelRequestContext;
+        import jakarta.inject.Singleton;
+        import java.util.concurrent.atomic.AtomicInteger;
+
+        @Singleton
+        public class RequestCounter implements ChatModelListener {
+            public static final AtomicInteger REQUESTS = new AtomicInteger();
+
+            @Override
+            public void onRequest(ChatModelRequestContext requestContext) {
+                REQUESTS.incrementAndGet();
+            }
+        }
+        """;
+
     private static final String MODEL_DECORATOR = """
         package example;
 
@@ -541,6 +590,64 @@ class LangChain4jReloadTest {
         }
     }
 
+    @Test
+    void aRetainedModelIsCreatedAgainWhenTheNextGenerationAddsAListenerToTheHttpClientBuilderItsConfigurationReceives() {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            harness.property("langchain4j.ollama.base-url", "http://localhost:11434");
+            harness.property("langchain4j.ollama.model-name", "test");
+            harness.property("test.http-client", "jdk");
+            harness.source("example.Greeter", GREETER.formatted("first"));
+            harness.start();
+            ChatModel model = harness.context().getBean(ChatModel.class);
+
+            harness.source("example.Greeter", GREETER.formatted("second"));
+            harness.reload();
+            assertSame(model, harness.context().getBean(ChatModel.class), "without a listener of the application the model is retained");
+
+            // the configuration receives the HTTP client builder through an injected method, not its constructor
+            harness.source("example.HttpClientListener", HTTP_CLIENT_LISTENER);
+            harness.reload();
+            assertEquals(3, harness.generation());
+            ChatModel recreated = harness.context().getBean(ChatModel.class);
+            assertNotSame(model, recreated, "the retained model never received the HTTP client the new listener customizes");
+            assertTrue(counted(harness.context(), "example.HttpClientListener", "CUSTOMIZED") > 0,
+                "the model is created again from an HTTP client builder the listener customized");
+            model = null;
+            recreated = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void aRetainedModelIsCreatedAgainWhenTheNextGenerationAddsAChatModelListener() {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            // nothing listens on this port: a call fails once the listeners have seen the request
+            harness.property("langchain4j.ollama.base-url", "http://localhost:1");
+            harness.property("langchain4j.ollama.model-name", "test");
+            harness.property("test.http-client", "jdk");
+            harness.source("example.Greeter", GREETER.formatted("first"));
+            harness.start();
+            ChatModel model = harness.context().getBean(ChatModel.class);
+
+            harness.source("example.Greeter", GREETER.formatted("second"));
+            harness.reload();
+            assertSame(model, harness.context().getBean(ChatModel.class), "without a listener of the application the model is retained");
+
+            // the configuration injects the chat model listeners, the first of which the next generation adds
+            harness.source("example.RequestCounter", CHAT_MODEL_LISTENER);
+            harness.reload();
+            assertEquals(3, harness.generation());
+            ChatModel recreated = harness.context().getBean(ChatModel.class);
+            assertNotSame(model, recreated, "the retained model never received the new chat model listener");
+            assertThrows(RuntimeException.class, () -> recreated.chat("Say hello"));
+            assertEquals(1, counted(harness.context(), "example.RequestCounter", "REQUESTS"), "the new listener sees the next call");
+            model = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
     private static Map<String, String> ollama() {
         Map<String, String> configuration = new LinkedHashMap<>();
         configuration.put("langchain4j.ollama.base-url", ollamaBaseUrl());
@@ -575,8 +682,12 @@ class LangChain4jReloadTest {
     }
 
     private static int customized(ApplicationContext context) {
+        return counted(context, "example.BuilderListener", "CUSTOMIZED");
+    }
+
+    private static int counted(ApplicationContext context, String className, String counter) {
         try {
-            return ((AtomicInteger) type(context, "example.BuilderListener").getField("CUSTOMIZED").get(null)).get();
+            return ((AtomicInteger) type(context, className).getField(counter).get(null)).get();
         } catch (ReflectiveOperationException e) {
             throw new AssertionError("Cannot read the listener", e);
         }

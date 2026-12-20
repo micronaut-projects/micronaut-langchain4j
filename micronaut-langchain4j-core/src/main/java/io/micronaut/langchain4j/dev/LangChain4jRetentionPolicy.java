@@ -187,10 +187,11 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy, Applicati
 
     /**
      * Creates again, as a generation starts, the models and stores it adopted from the previous one that a listener of
-     * the application customizes: the previous generation would have refused to retain them had it seen that listener,
-     * so it is new in this one, and the bean never received what it gives. They are the beans the previous generation
-     * retained that this policy left to it, which this context adopted, as they are or wrapped by the listeners of either
-     * generation; any other is left alone.
+     * the application customizes, or that are made from a bean of the application, such as a chat model listener the
+     * configuration of a model injects: the previous generation would have refused to retain them had it seen that
+     * listener or bean, so it is new in this one, and the bean never received what it gives. They are the beans the
+     * previous generation retained that this policy left to it, which this context adopted, as they are or wrapped by
+     * the listeners of either generation; any other is left alone.
      *
      * @param context The context of the generation that starts
      * @param adopted The registrations of the beans this context adopted, which hold them as its listeners left them
@@ -203,7 +204,7 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy, Applicati
         ApplicationListeners listeners = new ApplicationListeners(context, runtimeClassPredicate().negate());
         List<String> recreated = new ArrayList<>();
         for (BeanRegistration<?> registration : adopted) {
-            String reason = listeners.customizing(registration.getBeanDefinition());
+            String reason = listeners.customizingAdopted(registration.getBeanDefinition());
             if (reason != null && context.recreate(registration.bean())) {
                 recreated.add(registration.getIdentifier().getName());
                 if (LOG.isDebugEnabled()) {
