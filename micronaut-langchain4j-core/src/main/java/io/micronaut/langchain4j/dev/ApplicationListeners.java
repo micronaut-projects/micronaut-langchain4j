@@ -32,6 +32,7 @@ import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
 import io.micronaut.inject.BeanDefinition;
+import io.micronaut.inject.BeanDefinitionReference;
 import io.micronaut.inject.FieldInjectionPoint;
 import io.micronaut.inject.MethodInjectionPoint;
 import io.micronaut.inject.qualifiers.Qualifiers;
@@ -347,18 +348,21 @@ final class ApplicationListeners {
     }
 
     /**
-     * Whether a type is annotated with {@code @EachProperty} or {@code @EachBean}, as the metadata of a definition of it
-     * tells, or, when none is configured, as the class does, itself or through an annotation it is
-     * annotated with.
+     * Whether a type is annotated with {@code @EachProperty} or {@code @EachBean}, as the metadata generated for it
+     * tells, or as the class does at runtime, itself or through an annotation it is annotated with.
      */
     private boolean isIterableType(Class<?> type) {
-        for (BeanDefinition<?> definition : beanContext.getBeanDefinitions(type)) {
-            // the metadata of the context sees a stereotype the class does not retain at runtime; that of a bean a factory
-            // produces is of the method, which the processor does not look at
-            AnnotationMetadata metadata = definition.getAnnotationMetadata();
-            if (definition.getBeanType() == type && definition.getDeclaringType().isEmpty()
-                && (metadata.hasDeclaredStereotype(EachProperty.class) || metadata.hasDeclaredStereotype(EachBean.class))) {
-                return true;
+        // the metadata generated for the class sees a stereotype it does not retain at runtime, whether any of its beans
+        // is configured or not, as a reference stands for the definition itself rather than for its configured beans;
+        // that of a bean a factory produces is of the method, which the processor does not look at
+        for (BeanDefinitionReference<?> reference : beanContext.getBeanDefinitionReferences()) {
+            if (reference.getBeanType() == type && reference.isPresent()) {
+                BeanDefinition<?> definition = reference.load();
+                AnnotationMetadata metadata = definition.getAnnotationMetadata();
+                if (definition.getDeclaringType().filter(declaring -> declaring != type).isEmpty()
+                    && (metadata.hasDeclaredStereotype(EachProperty.class) || metadata.hasDeclaredStereotype(EachBean.class))) {
+                    return true;
+                }
             }
         }
         Set<Class<?>> visited = new LinkedHashSet<>();

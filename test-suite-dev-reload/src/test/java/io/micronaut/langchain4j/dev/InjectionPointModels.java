@@ -32,6 +32,8 @@ import io.micronaut.context.event.BeanCreatedEventListener;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
@@ -220,6 +222,33 @@ final class InjectionPointModels {
     }
 
     /**
+     * A stereotype of {@code @EachProperty} the class it annotates does not retain at runtime.
+     */
+    @EachProperty("test.stereotyped-settings")
+    @Retention(RetentionPolicy.CLASS)
+    @interface EachStereotyped {
+    }
+
+    /**
+     * Settings of a kind, through a stereotype the class does not retain, none of which is configured.
+     */
+    @EachStereotyped
+    static class StereotypedSettings {
+    }
+
+    /**
+     * Stereotyped settings by name, which the application supplies as one map.
+     */
+    @Factory
+    @Requires(property = "test.supplied-stereotyped-settings", value = "true")
+    static class SuppliedStereotypedSettings {
+        @Singleton
+        Map<String, StereotypedSettings> suppliedStereotypedSettings() {
+            return Map.of("FIRST", new StereotypedSettings());
+        }
+    }
+
+    /**
      * The retained beans, marked as those of LangChain4j are.
      */
     @Factory
@@ -290,6 +319,14 @@ final class InjectionPointModels {
         @RetainedByLangChain4j
         @Requires(property = "test.kinded-settings-model", value = "true")
         Made madeWithKindedSettings(Map<Kind, Settings> settings) {
+            return new Made(settings.keySet().toString());
+        }
+
+        @Context
+        @Retain
+        @RetainedByLangChain4j
+        @Requires(property = "test.stereotyped-settings-model", value = "true")
+        Made madeWithStereotypedSettings(Map<Kind, StereotypedSettings> settings) {
             return new Made(settings.keySet().toString());
         }
     }
