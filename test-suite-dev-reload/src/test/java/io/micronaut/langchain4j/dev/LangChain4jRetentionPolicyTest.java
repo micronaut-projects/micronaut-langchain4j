@@ -116,6 +116,18 @@ class LangChain4jRetentionPolicyTest {
     }
 
     @Test
+    void withoutRecordedDependenciesTheValuesOfAMapItReceivesAreFollowed() {
+        // no dependency graph, as for a model the context adopted: its definitions are followed
+        try (ApplicationContext context = ApplicationContext.builder().properties(Map.of("test.map-model", "true")).start()) {
+            BeanRegistration<?> model = context.findBeanRegistration(context.getBean(MapReceivingModels.Customized.class)).orElseThrow();
+            assertEquals(1, ((MapReceivingModels.Customized) model.bean()).customizers().size());
+            assertEquals(Decision.ABSTAIN, new LangChain4jRetentionPolicy(context, type -> false).decide(model));
+            assertEquals(Decision.REFUSE, new LangChain4jRetentionPolicy(context, type -> type == MapReceivingModels.First.class).decide(model),
+                "a customizer of the application in the map it receives keeps the model from being retained");
+        }
+    }
+
+    @Test
     void aBeanThisModuleDoesNotRetainIsLeftToTheOtherPolicies() {
         try (ApplicationContext context = context(Map.of("test.http-client", "jdk"))) {
             LangChain4jRetentionPolicy policy = new LangChain4jRetentionPolicy(context, type -> true);

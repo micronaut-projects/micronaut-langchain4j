@@ -205,7 +205,7 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy, Applicati
         List<String> recreated = new ArrayList<>();
         for (BeanRegistration<?> registration : adopted) {
             String reason = listeners.customizingAdopted(registration.getBeanDefinition());
-            if (reason != null && context.recreate(registration.bean())) {
+            if (reason != null && recreate(context, registration, listeners)) {
                 recreated.add(registration.getIdentifier().getName());
                 if (LOG.isDebugEnabled()) {
                     LOG.debug("Created [{}] again, which the restart retained: {}", registration.bean(), reason);
@@ -213,6 +213,37 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy, Applicati
             }
         }
         return recreated;
+    }
+
+    /**
+     * Creates an adopted bean again, after the singletons it receives itself, which the restart retained with it, such as
+     * the builder of a named model, which holds what the previous generation gave it: those are created again first,
+     * from the current state, and the bean with them, as one of their dependents, or else on its own.
+     */
+    private static boolean recreate(WatchableBeanContext context, BeanRegistration<?> registration, ApplicationListeners listeners) {
+        for (BeanDefinition<?> received : listeners.received(registration.getBeanDefinition())) {
+            recreateHeld(context, received);
+        }
+        BeanIdentifier identifier = registration.getIdentifier();
+        for (BeanRegistration<?> active : context.getActiveBeanRegistrations(registration.getBeanDefinition().getBeanType())) {
+            if (active.getIdentifier() == identifier) {
+                return context.recreate(registration.bean());
+            }
+        }
+        // destroyed as a dependent of what it receives: created again when next requested
+        return true;
+    }
+
+    /**
+     * Creates again the singletons the context holds of a definition: none for a prototype, which a restart does not
+     * retain.
+     */
+    private static void recreateHeld(WatchableBeanContext context, BeanDefinition<?> definition) {
+        for (BeanRegistration<?> held : context.getActiveBeanRegistrations(definition.getBeanType())) {
+            if (definition.equals(held.getBeanDefinition())) {
+                context.recreate(held.bean());
+            }
+        }
     }
 
     /**
