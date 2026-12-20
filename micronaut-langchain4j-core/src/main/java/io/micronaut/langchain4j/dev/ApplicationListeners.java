@@ -31,6 +31,7 @@ import io.micronaut.context.exceptions.NonUniqueBeanException;
 import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
+import io.micronaut.inject.BeanConfiguration;
 import io.micronaut.inject.BeanDefinition;
 import io.micronaut.inject.BeanDefinitionReference;
 import io.micronaut.inject.FieldInjectionPoint;
@@ -48,6 +49,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
@@ -133,7 +135,7 @@ final class ApplicationListeners {
      * @return The definitions of the beans it receives
      */
     List<BeanDefinition<?>> received(BeanDefinition<?> definition) {
-        List<BeanDefinition<?>> received = new ArrayList<>();
+        Set<BeanDefinition<?>> received = new LinkedHashSet<>();
         for (Argument<?> argument : injected(definition)) {
             for (BeanDefinition<?> candidate : resolve(argument, definition)) {
                 if (!isOfApplication(candidate)) {
@@ -141,7 +143,7 @@ final class ApplicationListeners {
                 }
             }
         }
-        return received;
+        return List.copyOf(received);
     }
 
     private @Nullable String customizing(BeanDefinition<?> definition, MadeFrom madeFrom) {
@@ -296,6 +298,12 @@ final class ApplicationListeners {
         if (isCollectedMap(argument)) {
             return mapSources(argument, qualifier);
         }
+        if (isMaybeCollectedMap(argument)) {
+            // whether the context collects beans into it is not known: what it would receive either way is followed
+            Set<BeanDefinition<?>> either = new LinkedHashSet<>(selected(argument, qualifier));
+            either.addAll(mapSources(argument, qualifier));
+            return either;
+        }
         if (Stream.class.isAssignableFrom(type)) {
             return beanContext.getBeanDefinitions((Argument) argument.getFirstTypeVariable().orElse(Argument.OBJECT_ARGUMENT), qualifier);
         }
@@ -328,6 +336,27 @@ final class ApplicationListeners {
         }
         Class<?> key = parameters[0].getType();
         return CharSequence.class.isAssignableFrom(key) || key.isEnum() && isNamedByKey(parameters[1].getType());
+    }
+
+    /**
+     * Whether the context may collect beans into a map keyed by an enum, though what was generated for the type of its
+     * values cannot tell: a disabled bean configuration the type belongs to leaves out its metadata, which may hold a
+     * stereotype the class does not retain at runtime.
+     */
+    private boolean isMaybeCollectedMap(Argument<?> argument) {
+        Argument<?>[] parameters = argument.getTypeParameters();
+        return COLLECTED_MAPS.contains(argument.getType()) && parameters.length == 2 && parameters[0].getType().isEnum()
+            && isInDisabledConfiguration(parameters[1].getType());
+    }
+
+    private boolean isInDisabledConfiguration(Class<?> type) {
+        for (String name = type.getPackageName(); !name.isEmpty(); name = name.contains(".") ? name.substring(0, name.lastIndexOf('.')) : "") {
+            Optional<BeanConfiguration> configuration = beanContext.findBeanConfiguration(name);
+            if (configuration.isPresent() && !configuration.get().isEnabled(beanContext)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

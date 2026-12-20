@@ -29,6 +29,7 @@ import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.annotation.Retain;
 import io.micronaut.context.event.BeanCreatedEvent;
 import io.micronaut.context.event.BeanCreatedEventListener;
+import io.micronaut.langchain4j.dev.disabled.DisabledSettings;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 
@@ -249,6 +250,18 @@ final class InjectionPointModels {
     }
 
     /**
+     * Settings of a disabled bean configuration by name, which the application supplies as one map.
+     */
+    @Factory
+    @Requires(property = "test.supplied-disabled-settings", value = "true")
+    static class SuppliedDisabledSettings {
+        @Singleton
+        Map<String, DisabledSettings> suppliedDisabledSettings() {
+            return Map.of("FIRST", new DisabledSettings());
+        }
+    }
+
+    /**
      * The retained beans, marked as those of LangChain4j are.
      */
     @Factory
@@ -327,6 +340,14 @@ final class InjectionPointModels {
         @RetainedByLangChain4j
         @Requires(property = "test.stereotyped-settings-model", value = "true")
         Made madeWithStereotypedSettings(Map<Kind, StereotypedSettings> settings) {
+            return new Made(settings.keySet().toString());
+        }
+
+        @Context
+        @Retain
+        @RetainedByLangChain4j
+        @Requires(property = "test.disabled-settings-model", value = "true")
+        Made madeWithDisabledSettings(Map<Kind, DisabledSettings> settings) {
             return new Made(settings.keySet().toString());
         }
     }

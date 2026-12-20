@@ -258,6 +258,17 @@ class LangChain4jRetentionPolicyTest {
     }
 
     @Test
+    void aMapKeyedByAnEnumOfATypeOfADisabledBeanConfigurationFollowsTheMapTheApplicationSupplies() {
+        try (ApplicationContext context = ApplicationContext.builder().properties(Map.of("test.disabled-settings-model", "true", "test.supplied-disabled-settings", "true")).start()) {
+            BeanRegistration<?> made = registration(context, InjectionPointModels.Made.class, null);
+            assertEquals("[FIRST]", ((InjectionPointModels.Made) made.bean()).description());
+            assertEquals(Decision.REFUSE,
+                new LangChain4jRetentionPolicy(context, type -> type == InjectionPointModels.SuppliedDisabledSettings.class).decide(made),
+                "the map of names the application supplies keeps the bean from being retained");
+        }
+    }
+
+    @Test
     void theElementsOfACollectionAreFollowedWithTheirTypeArguments() {
         try (ApplicationContext context = ApplicationContext.builder().properties(Map.of("test.typed-customizers", "true")).start()) {
             BeanRegistration<?> made = registration(context, InjectionPointModels.Made.class, null);
