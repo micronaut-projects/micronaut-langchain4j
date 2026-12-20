@@ -273,20 +273,12 @@ final class DevelopmentAiServicesReloader {
     static boolean affects(ResourceChange change, String configuredPath, @Nullable URI loaded, @Nullable URI current) {
         if (configuredPath.startsWith(FILE_PREFIX)) {
             String file = configuredPath.substring(FILE_PREFIX.length());
-            if (file.isEmpty()) {
-                return false;
-            }
-            Path absolute = Path.of(file).toAbsolutePath().normalize();
-            return isFile(change.changed(), absolute) || isFile(change.removed(), absolute);
+            return !file.isEmpty() && touches(change, Path.of(file).toAbsolutePath().normalize());
         }
-        String resource = configuredPath.startsWith(CLASSPATH_PREFIX) ? configuredPath.substring(CLASSPATH_PREFIX.length()) : configuredPath;
-        while (resource.startsWith("/")) {
-            resource = resource.substring(1);
-        }
-        if (resource.isEmpty()) {
+        Path relative = classpathResource(configuredPath);
+        if (relative == null) {
             return false;
         }
-        Path relative = Path.of(resource).normalize();
         if (loaded == null && current == null) {
             return isResource(change.roots(), change.changed(), relative) || isResource(change.roots(), change.removed(), relative);
         }
@@ -294,10 +286,31 @@ final class DevelopmentAiServicesReloader {
         boolean touched = currentFile != null && isFile(change.changed(), currentFile);
         if (loaded != null) {
             Path loadedFile = file(loaded);
-            return touched || loadedFile != null && (isFile(change.changed(), loadedFile) || isFile(change.removed(), loadedFile));
+            return touched || loadedFile != null && touches(change, loadedFile);
         }
         // the file it was read from is not known: a copy removed may have been it
         return touched || isResource(change.roots(), change.removed(), relative);
+    }
+
+    /**
+     * Whether a change changed or removed a file.
+     */
+    private static boolean touches(ResourceChange change, Path file) {
+        return isFile(change.changed(), file) || isFile(change.removed(), file);
+    }
+
+    /**
+     * The resource a classpath path names, relative to the resource roots, with or without its prefix.
+     *
+     * @param configuredPath The configured path
+     * @return The relative path, or null when it names no resource
+     */
+    private static @Nullable Path classpathResource(String configuredPath) {
+        String resource = configuredPath.startsWith(CLASSPATH_PREFIX) ? configuredPath.substring(CLASSPATH_PREFIX.length()) : configuredPath;
+        while (resource.startsWith("/")) {
+            resource = resource.substring(1);
+        }
+        return resource.isEmpty() ? null : Path.of(resource).normalize();
     }
 
     private static boolean isFile(List<Path> paths, Path file) {
