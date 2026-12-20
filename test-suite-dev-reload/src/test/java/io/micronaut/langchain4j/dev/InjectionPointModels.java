@@ -17,6 +17,7 @@ package io.micronaut.langchain4j.dev;
 
 import dev.langchain4j.http.client.HttpClientBuilder;
 import dev.langchain4j.http.client.jdk.JdkHttpClient;
+import io.micronaut.context.BeanRegistration;
 import io.micronaut.context.annotation.Context;
 import io.micronaut.context.annotation.EachBean;
 import io.micronaut.context.annotation.EachProperty;
@@ -26,11 +27,15 @@ import io.micronaut.context.annotation.Primary;
 import io.micronaut.context.annotation.Prototype;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.annotation.Retain;
+import io.micronaut.context.event.BeanCreatedEvent;
+import io.micronaut.context.event.BeanCreatedEventListener;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
 
 import java.util.List;
 import java.util.Map;
+import java.util.SortedMap;
+import java.util.TreeMap;
 
 /**
  * Beans that a retained bean is made from, received as the context injects them: the tests treat the class of one of
@@ -147,6 +152,55 @@ final class InjectionPointModels {
     }
 
     /**
+     * A listener of strings, the type of the name a configuration receives from the path of its properties.
+     */
+    @Singleton
+    @Requires(property = "test.named-things")
+    static class StringListener implements BeanCreatedEventListener<String> {
+        @Override
+        public String onCreated(BeanCreatedEvent<String> event) {
+            return event.getBean();
+        }
+    }
+
+    /**
+     * Customizers by name, which a library supplies as the primary map.
+     */
+    @Factory
+    @Requires(property = "test.sorted-customizers", value = "true")
+    static class PrimaryCustomizerMap {
+        @Singleton
+        @Primary
+        Map<String, Customizer> primaryCustomizers() {
+            return Map.of("primary", new Customizer() { });
+        }
+    }
+
+    /**
+     * Customizers by name, which the application supplies as a sorted map.
+     */
+    @Factory
+    @Requires(property = "test.sorted-customizers", value = "true")
+    static class SortedCustomizerMap {
+        @Singleton
+        SortedMap<String, Customizer> sortedCustomizers() {
+            return new TreeMap<>(Map.of("sorted", new Customizer() { }));
+        }
+    }
+
+    /**
+     * Customizers a factory supplies as one iterable.
+     */
+    @Factory
+    @Requires(property = "test.iterable-customizers", value = "true")
+    static class IterableCustomizers {
+        @Singleton
+        Iterable<Customizer> iterableCustomizers() {
+            return List.of(new Customizer() { });
+        }
+    }
+
+    /**
      * The retained beans, marked as those of LangChain4j are.
      */
     @Factory
@@ -182,6 +236,34 @@ final class InjectionPointModels {
         @Requires(property = "test.typed-customizers", value = "true")
         Made madeWithTypedCustomizers(List<Typed<Foo>> customizers) {
             return new Made(String.valueOf(customizers.size()));
+        }
+
+        @Context
+        @Retain
+        @RetainedByLangChain4j
+        @Requires(property = "test.sorted-customizers", value = "true")
+        Made madeWithSortedCustomizers(SortedMap<String, Customizer> customizers) {
+            return new Made(customizers.keySet().toString());
+        }
+
+        @Context
+        @Retain
+        @RetainedByLangChain4j
+        @Requires(property = "test.registered-customizers", value = "true")
+        Made madeWithRegisteredCustomizers(List<BeanRegistration<Customizer>> customizers) {
+            return new Made(String.valueOf(customizers.size()));
+        }
+
+        @Context
+        @Retain
+        @RetainedByLangChain4j
+        @Requires(property = "test.iterable-customizers", value = "true")
+        Made madeWithIterableCustomizers(Iterable<Customizer> customizers) {
+            int count = 0;
+            for (Customizer ignored : customizers) {
+                count++;
+            }
+            return new Made(String.valueOf(count));
         }
     }
 

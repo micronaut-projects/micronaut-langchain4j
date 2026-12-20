@@ -17,6 +17,7 @@ package io.micronaut.langchain4j.dev;
 
 import io.micronaut.context.BeanContext;
 import io.micronaut.context.BeanDependencyGraph;
+import io.micronaut.context.BeanRegistration;
 import io.micronaut.context.ConfigurableBeanContext;
 import io.micronaut.context.Qualifier;
 import io.micronaut.context.annotation.EachBean;
@@ -39,10 +40,13 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
@@ -64,6 +68,9 @@ import java.util.stream.Stream;
 final class ApplicationListeners {
 
     private static final List<Class<?>> LISTENER_TYPES = List.of(BeanCreatedEventListener.class, BeanInitializedEventListener.class);
+
+    // the maps the context creates to collect beans into, as its processor knows them
+    private static final Set<Class<?>> COLLECTED_MAPS = Set.of(Map.class, HashMap.class, LinkedHashMap.class, TreeMap.class);
 
     private final BeanContext beanContext;
     private final Predicate<Class<?>> isApplicationClass;
@@ -192,8 +199,6 @@ final class ApplicationListeners {
         while (!pending.isEmpty()) {
             BeanDefinition<?> receiver = pending.poll();
             for (Argument<?> argument : injected(receiver)) {
-                Class<?> type = injectedType(argument);
-                types.add(type);
                 for (BeanDefinition<?> candidate : resolve(argument, receiver)) {
                     if (visited.add(candidate)) {
                         types.add(candidate.getBeanType());
@@ -249,10 +254,10 @@ final class ApplicationListeners {
      * The definitions of the beans an argument of a bean receives, selected as the context selects them as it injects
      * the argument, with the qualifier the argument declares, or, for {@code @Parameter}, that of the bean it creates:
      * the bean an {@code @EachBean} bean is made for, of its own qualifier; the one bean the context selects for any
-     * other, a primary bean for instance; every bean of the full type of the elements of a collection or an array, type
-     * arguments included; and for a map, the map bean the context injects as it is, or else every bean of the type of
-     * its values. The name or index an {@code @EachProperty} or {@code @EachBean} bean receives as a {@code @Parameter}
-     * is not a bean.
+     * other, a primary bean, an iterable or a sorted map for instance; every bean of the full type of the elements of a
+     * collection, an array or a stream, type arguments included, and of what registrations register; and for a map the
+     * context collects beans into, the map bean it injects as it is, or else every bean of the type of its values. The
+     * name or index an {@code @EachProperty} or {@code @EachBean} bean receives as a {@code @Parameter} is not a bean.
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private Collection<? extends BeanDefinition<?>> resolve(Argument<?> argument, BeanDefinition<?> receiver) {
@@ -276,23 +281,23 @@ final class ApplicationListeners {
         if (qualifier == null && isInnerConfiguration(element, receiver)) {
             return iterated(element, receiver.getDeclaredQualifier());
         }
-        if (argument.isArray()) {
-            Argument<?> component = argument.getFirstTypeVariable()
-                .filter(parameter -> parameter.getType() == element)
-                .orElse((Argument) Argument.of(element));
-            return beanContext.getBeanDefinitions((Argument) component, qualifier);
+        if (argument.isArray() || Collection.class.isAssignableFrom(type)) {
+            Argument<?> elements = argument.isArray()
+                ? argument.getFirstTypeVariable().filter(parameter -> parameter.getType() == element).orElse((Argument) Argument.of(element))
+                : argument.getFirstTypeVariable().orElse(null);
+            if (elements == null || elements.isPrimitive()) {
+                return selected(argument, qualifier);
+            }
+            return beanContext.getBeanDefinitions((Argument) registered(elements), qualifier);
         }
-        if (isJdkContainer(type, Map.class) && argument.getTypeParameters().length == 2) {
+        if (isCollectedMap(argument)) {
             return mapSources(argument, qualifier);
         }
-        if ((isJdkContainer(type, Collection.class) || isJdkContainer(type, Stream.class)) && argument.getTypeParameters().length == 1) {
-            return beanContext.getBeanDefinitions((Argument) argument.getTypeParameters()[0], qualifier);
+        if (Stream.class.isAssignableFrom(type)) {
+            return beanContext.getBeanDefinitions((Argument) argument.getFirstTypeVariable().orElse(Argument.OBJECT_ARGUMENT), qualifier);
         }
-        if (type == Iterable.class && argument.getTypeParameters().length == 1) {
-            // whether the context collects the beans of the elements or injects an iterable bean, both are followed
-            List<BeanDefinition<?>> either = new ArrayList<>(selected(argument, qualifier));
-            either.addAll(beanContext.getBeanDefinitions((Argument) argument.getTypeParameters()[0], qualifier));
-            return either;
+        if (BeanRegistration.class.isAssignableFrom(type)) {
+            return selected(registered(argument), qualifier);
         }
         return selected(argument.isWrapperType() ? argument.getWrappedType() : argument, qualifier);
     }
@@ -308,11 +313,28 @@ final class ApplicationListeners {
     }
 
     /**
-     * Whether a type is a container of the JDK the context collects beans into, such as a list, a set or a map, rather
-     * than a bean of its own, as a container of the application is.
+     * Whether the context collects beans into a map an argument receives, as its processor decides: a map of one of the
+     * types it creates, keyed by the names of the beans, or by an enum naming the beans of an iterable type. Any other
+     * map, a sorted map for instance, is a bean of its own.
      */
-    private static boolean isJdkContainer(Class<?> type, Class<?> container) {
-        return container.isAssignableFrom(type) && type.getPackageName().startsWith("java.");
+    private boolean isCollectedMap(Argument<?> argument) {
+        Class<?> type = argument.getType();
+        Argument<?>[] parameters = argument.getTypeParameters();
+        if (!COLLECTED_MAPS.contains(type) || parameters.length != 2) {
+            return false;
+        }
+        Class<?> key = parameters[0].getType();
+        return CharSequence.class.isAssignableFrom(key)
+            || key.isEnum() && beanContext.getBeanDefinitions(parameters[1].getType()).stream().anyMatch(BeanDefinition::isIterable);
+    }
+
+    /**
+     * The beans a registration, or the elements of a collection of registrations, are those of its type argument.
+     */
+    private static Argument<?> registered(Argument<?> argument) {
+        return BeanRegistration.class.isAssignableFrom(argument.getType())
+            ? argument.getFirstTypeVariable().orElse(Argument.OBJECT_ARGUMENT)
+            : argument;
     }
 
     /**

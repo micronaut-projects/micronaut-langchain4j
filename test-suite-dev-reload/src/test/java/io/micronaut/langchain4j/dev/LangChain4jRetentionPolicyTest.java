@@ -187,6 +187,55 @@ class LangChain4jRetentionPolicyTest {
     }
 
     @Test
+    void aListenerOfTheTypeOfTheNameAnEachPropertyBeanReceivesDoesNotApplyToIt() {
+        try (ApplicationContext context = ApplicationContext.builder().properties(Map.of("test.named-things.other.enabled", "true")).start()) {
+            BeanRegistration<?> made = registration(context, InjectionPointModels.Made.class, Qualifiers.byName("other"));
+            assertEquals(Decision.ABSTAIN,
+                new LangChain4jRetentionPolicy(context, type -> type == InjectionPointModels.StringListener.class).decide(made),
+                "a listener of strings of the application leaves the bean to the context");
+        }
+    }
+
+    @Test
+    void aSortedMapIsABeanOfItsOwn() {
+        try (ApplicationContext context = ApplicationContext.builder().properties(Map.of("test.sorted-customizers", "true")).start()) {
+            BeanRegistration<?> made = registration(context, InjectionPointModels.Made.class, null);
+            assertEquals("[sorted]", ((InjectionPointModels.Made) made.bean()).description());
+            assertEquals(Decision.ABSTAIN,
+                new LangChain4jRetentionPolicy(context, type -> type == InjectionPointModels.PrimaryCustomizerMap.class).decide(made),
+                "the primary map of a library, which the bean does not receive, leaves it to the context");
+            assertEquals(Decision.REFUSE,
+                new LangChain4jRetentionPolicy(context, type -> type == InjectionPointModels.SortedCustomizerMap.class).decide(made),
+                "the sorted map the application supplies keeps the bean from being retained");
+        }
+    }
+
+    @Test
+    void theBeansOfRegistrationsInACollectionAreFollowed() {
+        try (ApplicationContext context = ApplicationContext.builder().properties(Map.of("test.registered-customizers", "true", "test.standalone-customizer", "true")).start()) {
+            BeanRegistration<?> made = registration(context, InjectionPointModels.Made.class, null);
+            assertEquals("1", ((InjectionPointModels.Made) made.bean()).description());
+            assertEquals(Decision.REFUSE,
+                new LangChain4jRetentionPolicy(context, type -> type == InjectionPointModels.StandaloneCustomizer.class).decide(made),
+                "a customizer of the application it receives a registration of keeps the bean from being retained");
+        }
+    }
+
+    @Test
+    void anIterableIsABeanOfItsOwn() {
+        try (ApplicationContext context = ApplicationContext.builder().properties(Map.of("test.iterable-customizers", "true", "test.standalone-customizer", "true")).start()) {
+            BeanRegistration<?> made = registration(context, InjectionPointModels.Made.class, null);
+            assertEquals("1", ((InjectionPointModels.Made) made.bean()).description());
+            assertEquals(Decision.ABSTAIN,
+                new LangChain4jRetentionPolicy(context, type -> type == InjectionPointModels.StandaloneCustomizer.class).decide(made),
+                "a customizer of the application outside the iterable leaves the bean to the context");
+            assertEquals(Decision.REFUSE,
+                new LangChain4jRetentionPolicy(context, type -> type == InjectionPointModels.IterableCustomizers.class).decide(made),
+                "the iterable the application supplies keeps the bean from being retained");
+        }
+    }
+
+    @Test
     void theElementsOfACollectionAreFollowedWithTheirTypeArguments() {
         try (ApplicationContext context = ApplicationContext.builder().properties(Map.of("test.typed-customizers", "true")).start()) {
             BeanRegistration<?> made = registration(context, InjectionPointModels.Made.class, null);
