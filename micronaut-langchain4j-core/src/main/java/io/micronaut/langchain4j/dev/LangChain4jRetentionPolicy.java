@@ -21,14 +21,12 @@ import io.micronaut.context.BeanLocator;
 import io.micronaut.context.BeanProvider;
 import io.micronaut.context.BeanRegistration;
 import io.micronaut.context.ConfigurableBeanContext;
-import io.micronaut.context.Qualifier;
 import io.micronaut.context.WatchableBeanContext;
 import io.micronaut.context.annotation.Retain;
 import io.micronaut.context.env.DevelopmentActive;
 import io.micronaut.context.event.ApplicationEventListener;
 import io.micronaut.context.event.ApplicationEventPublisher;
 import io.micronaut.context.event.ShutdownEvent;
-import io.micronaut.context.exceptions.NonUniqueBeanException;
 import io.micronaut.context.reload.BeanRetentionPolicy;
 import io.micronaut.context.reload.RetainingBeanContext;
 import io.micronaut.core.annotation.AnnotationMetadata;
@@ -236,13 +234,15 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy, Applicati
         return true;
     }
 
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    /**
+     * Creates again the singletons the context holds of a definition: none for a prototype, which a restart does not
+     * retain.
+     */
     private static void recreateHeld(WatchableBeanContext context, BeanDefinition<?> definition) {
-        try {
-            context.recreate((Argument) Argument.of(definition.getBeanType()), (Qualifier) definition.getDeclaredQualifier());
-        } catch (NonUniqueBeanException e) {
-            // several singletons of its type and qualifier, a prototype for instance, which the restart did not retain
-            LOG.trace("Not recreating [{}]: {}", definition, e.getMessage());
+        for (BeanRegistration<?> held : context.getActiveBeanRegistrations(definition.getBeanType())) {
+            if (definition.equals(held.getBeanDefinition())) {
+                context.recreate(held.bean());
+            }
         }
     }
 
