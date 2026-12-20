@@ -160,31 +160,39 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy {
         ApplicationListeners listeners = null;
         List<String> recreated = new ArrayList<>();
         for (Iterator<WeakReference<Object>> candidates = LEFT_TO_CONTEXT.iterator(); candidates.hasNext(); ) {
-            WeakReference<Object> candidate = candidates.next();
-            Object bean = candidate.get();
-            if (bean == null) {
-                // collected: no context adopted it
-                candidates.remove();
-                continue;
-            }
-            BeanRegistration<Object> registration = context.findBeanRegistration(bean).orElse(null);
+            BeanRegistration<Object> registration = claim(context, candidates);
             if (registration == null) {
-                // not adopted here: left for the context that adopted it, which may be starting meanwhile
                 continue;
             }
-            candidates.remove();
             if (listeners == null) {
                 listeners = new ApplicationListeners(context, runtimeClassPredicate().negate());
             }
             String reason = listeners.customizing(registration.getBeanDefinition());
-            if (reason != null && context.recreate(bean)) {
+            if (reason != null && context.recreate(registration.bean())) {
                 recreated.add(registration.getIdentifier().getName());
                 if (LOG.isDebugEnabled()) {
-                    LOG.debug("Created [{}] again, which the restart retained: {}", bean, reason);
+                    LOG.debug("Created [{}] again, which the restart retained: {}", registration.bean(), reason);
                 }
             }
         }
         return recreated;
+    }
+
+    /**
+     * Takes the next candidate from the queue when the context adopted it; one collected, which no context adopted, is
+     * dropped, and one this context did not adopt is left for the context that did, which may be starting meanwhile.
+     *
+     * @param context The context of the generation that starts
+     * @param candidates The candidates, at the next one
+     * @return The registration the context adopted the candidate under, or null when it did not adopt it
+     */
+    private static @Nullable BeanRegistration<Object> claim(WatchableBeanContext context, Iterator<WeakReference<Object>> candidates) {
+        Object bean = candidates.next().get();
+        BeanRegistration<Object> registration = bean == null ? null : context.findBeanRegistration(bean).orElse(null);
+        if (bean == null || registration != null) {
+            candidates.remove();
+        }
+        return registration;
     }
 
     /**

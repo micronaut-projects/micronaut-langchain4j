@@ -159,8 +159,7 @@ final class DevelopmentAiServicesReloader {
         }
         List<String> stores = new ArrayList<>();
         for (BeanRegistration<InMemoryEmbeddingStoreConfig> registration : beanContext.getBeanRegistrations(InMemoryEmbeddingStoreConfig.class)) {
-            InMemoryEmbeddingStoreConfig config = registration.bean();
-            String path = config == null ? null : readFrom(config);
+            String path = readFrom(registration.bean());
             if (path != null && affects(change, path)) {
                 stores.add(registration.getIdentifier().getName());
             }
