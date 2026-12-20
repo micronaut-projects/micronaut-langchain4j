@@ -99,7 +99,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * bean holds the context only.</p>
  *
  * @author graemerocher
- * @since 2.4.0
+ * @since 2.5.0
  */
 @Internal
 @Context

@@ -23,7 +23,7 @@ import io.micronaut.core.annotation.Internal;
  * services from the same tools, models and retrievers, on top of this one.
  *
  * @author graemerocher
- * @since 2.4.0
+ * @since 2.5.0
  */
 @Internal
 public interface DevelopmentServicesRebuild {

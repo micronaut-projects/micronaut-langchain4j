@@ -36,7 +36,7 @@ import io.micronaut.langchain4j.dev.DevelopmentServicesRebuild;
  * {@link AgenticService} definition added, removed or replaced.</p>
  *
  * @author graemerocher
- * @since 2.4.0
+ * @since 2.5.0
  */
 @Internal
 @Context

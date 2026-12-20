@@ -88,7 +88,7 @@ import java.util.function.Predicate;
  * a request.</p>
  *
  * @author graemerocher
- * @since 2.4.0
+ * @since 2.5.0
  */
 @Internal
 @Singleton

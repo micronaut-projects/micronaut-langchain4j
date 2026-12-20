@@ -48,7 +48,7 @@ import java.util.function.Predicate;
  * starts, for the beans it adopted.</p>
  *
  * @author graemerocher
- * @since 2.4.0
+ * @since 2.5.0
  */
 @Internal
 final class ApplicationListeners {
