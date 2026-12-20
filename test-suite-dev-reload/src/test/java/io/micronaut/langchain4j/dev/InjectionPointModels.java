@@ -201,6 +201,25 @@ final class InjectionPointModels {
     }
 
     /**
+     * Settings of a kind, none of which is configured.
+     */
+    @EachProperty("test.kinded-settings")
+    static class Settings {
+    }
+
+    /**
+     * Settings by name, which the application supplies as one map.
+     */
+    @Factory
+    @Requires(property = "test.supplied-settings", value = "true")
+    static class SuppliedSettings {
+        @Singleton
+        Map<String, Settings> suppliedSettings() {
+            return Map.of("FIRST", new Settings());
+        }
+    }
+
+    /**
      * The retained beans, marked as those of LangChain4j are.
      */
     @Factory
@@ -264,6 +283,14 @@ final class InjectionPointModels {
                 count++;
             }
             return new Made(String.valueOf(count));
+        }
+
+        @Context
+        @Retain
+        @RetainedByLangChain4j
+        @Requires(property = "test.kinded-settings-model", value = "true")
+        Made madeWithKindedSettings(Map<Kind, Settings> settings) {
+            return new Made(settings.keySet().toString());
         }
     }
 

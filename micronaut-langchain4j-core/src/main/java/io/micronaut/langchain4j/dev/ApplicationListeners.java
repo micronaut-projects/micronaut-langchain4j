@@ -21,6 +21,7 @@ import io.micronaut.context.BeanRegistration;
 import io.micronaut.context.ConfigurableBeanContext;
 import io.micronaut.context.Qualifier;
 import io.micronaut.context.annotation.EachBean;
+import io.micronaut.context.annotation.EachProperty;
 import io.micronaut.context.annotation.Parameter;
 import io.micronaut.context.annotation.Property;
 import io.micronaut.context.annotation.Value;
@@ -36,6 +37,7 @@ import io.micronaut.inject.MethodInjectionPoint;
 import io.micronaut.inject.qualifiers.Qualifiers;
 import org.jspecify.annotations.Nullable;
 
+import java.lang.annotation.Annotation;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -324,8 +326,53 @@ final class ApplicationListeners {
             return false;
         }
         Class<?> key = parameters[0].getType();
-        return CharSequence.class.isAssignableFrom(key)
-            || key.isEnum() && beanContext.getBeanDefinitions(parameters[1].getType()).stream().anyMatch(BeanDefinition::isIterable);
+        return CharSequence.class.isAssignableFrom(key) || key.isEnum() && isNamedByKey(parameters[1].getType());
+    }
+
+    /**
+     * Whether the beans of a type are named by a key of their own, as the processor decides from the type itself, whether
+     * any is configured or not: the type is an {@code @EachProperty} or {@code @EachBean} type, and no type it is nested
+     * in is one, whose beans it would be named after as well.
+     */
+    private boolean isNamedByKey(Class<?> type) {
+        if (!isIterableType(type)) {
+            return false;
+        }
+        for (Class<?> enclosing = type.getEnclosingClass(); enclosing != null; enclosing = enclosing.getEnclosingClass()) {
+            if (isIterableType(enclosing)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Whether a type is annotated with {@code @EachProperty} or {@code @EachBean}, as the metadata of a definition of it
+     * tells, or, when none is configured, as the class does, itself or through an annotation it is
+     * annotated with.
+     */
+    private boolean isIterableType(Class<?> type) {
+        for (BeanDefinition<?> definition : beanContext.getBeanDefinitions(type)) {
+            // the metadata of the context sees a stereotype the class does not retain at runtime; that of a bean a factory
+            // produces is of the method, which the processor does not look at
+            AnnotationMetadata metadata = definition.getAnnotationMetadata();
+            if (definition.getBeanType() == type && definition.getDeclaringType().isEmpty()
+                && (metadata.hasDeclaredStereotype(EachProperty.class) || metadata.hasDeclaredStereotype(EachBean.class))) {
+                return true;
+            }
+        }
+        Set<Class<?>> visited = new LinkedHashSet<>();
+        Deque<Annotation> pending = new ArrayDeque<>(List.of(type.getDeclaredAnnotations()));
+        while (!pending.isEmpty()) {
+            Class<? extends Annotation> annotation = pending.poll().annotationType();
+            if (annotation == EachProperty.class || annotation == EachBean.class) {
+                return true;
+            }
+            if (visited.add(annotation)) {
+                pending.addAll(List.of(annotation.getDeclaredAnnotations()));
+            }
+        }
+        return false;
     }
 
     /**
