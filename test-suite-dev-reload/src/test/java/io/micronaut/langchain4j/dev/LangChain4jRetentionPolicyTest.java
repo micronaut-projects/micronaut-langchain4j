@@ -79,6 +79,24 @@ class LangChain4jRetentionPolicyTest {
     }
 
     @Test
+    void withoutRecordedDependenciesTheArgumentsOfItsQualifierAreFollowed() {
+        Map<String, Object> properties = new HashMap<>();
+        properties.put("test.http-client", "jdk");
+        properties.put("test.named-listener", "true");
+        properties.put("langchain4j.ollama.chat-models.other.model-name", "test");
+        properties.put("langchain4j.ollama.base-url", "http://localhost:11434");
+        properties.put("langchain4j.ollama.model-name", "test");
+        // no dependency graph, as for a model the context adopted: its definitions are followed
+        try (ApplicationContext context = ApplicationContext.builder().properties(properties).start()) {
+            LangChain4jRetentionPolicy policy = new LangChain4jRetentionPolicy(context, type -> type == NamedOllamaConfigurationListener.class);
+            BeanRegistration<?> primary = context.findBeanRegistration(context.getBean(ChatModel.class)).orElseThrow();
+            BeanRegistration<?> named = context.findBeanRegistration(context.getBean(ChatModel.class, Qualifiers.byName("other"))).orElseThrow();
+            assertEquals(Decision.ABSTAIN, policy.decide(primary));
+            assertEquals(Decision.REFUSE, policy.decide(named));
+        }
+    }
+
+    @Test
     void aBeanThisModuleDoesNotRetainIsLeftToTheOtherPolicies() {
         try (ApplicationContext context = context(Map.of("test.http-client", "jdk"))) {
             LangChain4jRetentionPolicy policy = new LangChain4jRetentionPolicy(context, type -> true);

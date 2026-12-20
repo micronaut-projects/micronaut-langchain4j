@@ -63,6 +63,24 @@ class StoreFileChangeTest {
         assertFalse(DevelopmentAiServicesReloader.affects(changed(SECOND.resolve("archive/stores/docs.json")), PATH, null, null));
     }
 
+    @Test
+    void aFilePathIsTheChangedFileItself() {
+        Path file = SECOND.resolve("stores/docs.json");
+        String path = "file:" + file;
+        assertTrue(DevelopmentAiServicesReloader.affects(changed(file), path, null, null));
+        assertTrue(DevelopmentAiServicesReloader.affects(removed(file), path, null, null));
+        assertFalse(DevelopmentAiServicesReloader.affects(changed(LOADED), path, null, null));
+        assertFalse(DevelopmentAiServicesReloader.affects(changed(file), "file:", null, null), "no file");
+    }
+
+    @Test
+    void aClasspathPathIsRelativeToTheRootsWhateverItsPrefix() {
+        assertTrue(DevelopmentAiServicesReloader.affects(changed(LOADED), "//stores/docs.json", null, null));
+        assertTrue(DevelopmentAiServicesReloader.affects(changed(LOADED), "classpath:/stores/docs.json", null, null));
+        assertFalse(DevelopmentAiServicesReloader.affects(changed(LOADED), "classpath:/", null, null), "no resource");
+        assertFalse(DevelopmentAiServicesReloader.affects(changed(LOADED), "stores/other.json", null, null));
+    }
+
     private static ResourceChange changed(Path file) {
         return new ResourceChange(ResourceKind.CONFIG, List.of(FIRST, SECOND), List.of(file), List.of(), false);
     }
