@@ -21,6 +21,7 @@ import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
+import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
@@ -33,7 +34,8 @@ import java.util.List;
 /**
  * A chat model of the test classpath, which the development runtime treats as part of the runtime classpath: it
  * calls the first tool it is offered, then answers with what the tool returned and the system message, separated by
- * a bar, so that a test sees which tool and which system message the AI service was built with.
+ * a bar, so that a test sees which tool and which system message the AI service was built with. Only the tool
+ * results of the current question count: those of an earlier one, which the chat memory keeps, do not.
  */
 @Singleton
 @Bean(typed = ChatModel.class)
@@ -49,6 +51,9 @@ public class ScriptedChatModel implements ChatModel {
         for (ChatMessage message : messages) {
             if (message instanceof ToolExecutionResultMessage result) {
                 toolResult = result.text();
+            } else if (message instanceof UserMessage) {
+                // a new question: a tool result of an earlier one, kept by the chat memory, does not answer it
+                toolResult = null;
             } else if (message instanceof SystemMessage systemMessage) {
                 system = systemMessage.text();
             }

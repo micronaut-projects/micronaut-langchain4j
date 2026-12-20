@@ -43,6 +43,7 @@ import io.micronaut.inject.visitor.TypeElementVisitor;
 import io.micronaut.inject.visitor.VisitorContext;
 import io.micronaut.langchain4j.annotation.Lang4jConfig;
 import io.micronaut.langchain4j.annotation.Lang4jConfig.Model;
+import io.micronaut.langchain4j.dev.RetainedByLangChain4j;
 import io.micronaut.sourcegen.generator.SourceGenerator;
 import io.micronaut.sourcegen.generator.SourceGenerators;
 import io.micronaut.sourcegen.model.AnnotationDef;
@@ -332,6 +333,7 @@ public class Langchain4jConfigVisitor implements TypeElementVisitor<Lang4jConfig
                 MethodDef.builder("model")
                     .addModifiers(Modifier.PROTECTED)
                     .addAnnotation(Context.class)
+                    .addAnnotation(RetainedByLangChain4j.class)
                     .addAnnotation(AnnotationDef.builder(Retain.class)
                         .addMember("invalidatedBy", (Object) spec.invalidatedBy())
                         .build())

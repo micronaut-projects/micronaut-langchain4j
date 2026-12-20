@@ -25,7 +25,10 @@ import io.micronaut.core.type.Argument;
 import io.micronaut.inject.BeanDefinition;
 import org.jspecify.annotations.Nullable;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -39,7 +42,8 @@ import java.util.function.Predicate;
  * listener applies to is therefore not retained, whatever the listener did, rather than the objects LangChain4j built
  * from it being read.
  *
- * <p>Read once, from the definitions of the context, as the context stops for a restart.</p>
+ * <p>Read once, from the definitions of the context, as the context stops for a restart, and as the next generation
+ * starts, for the beans it adopted.</p>
  *
  * @author graemerocher
  * @since 2.4.0
@@ -77,8 +81,8 @@ final class ApplicationListeners {
 
     /**
      * The first listener of the application that applies to the bean of a definition, or to a bean it was made from:
-     * one it received, or one of those received, as the dependency graph of the context records them, or else the
-     * arguments it was created with.
+     * one it received, or one of those received, as the dependency graph of the context records them, and the
+     * beans it was created with, and those they were created with, as their definitions declare them.
      *
      * @param definition The definition
      * @return What the listener applies to, for the log, or null when none does
@@ -105,9 +109,21 @@ final class ApplicationListeners {
             for (BeanDefinition<?> dependency : graph.transitiveDependenciesOf(definition)) {
                 types.add(dependency.getBeanType());
             }
-        } else {
-            for (Argument<?> argument : definition.getConstructor().getArguments()) {
+        }
+        // a bean the context adopted from a previous generation has no dependencies recorded in this one: the beans it
+        // was created with are followed through their definitions, every candidate of each argument
+        Set<BeanDefinition<?>> visited = new HashSet<>();
+        visited.add(definition);
+        Deque<BeanDefinition<?>> pending = new ArrayDeque<>(List.of(definition));
+        while (!pending.isEmpty()) {
+            for (Argument<?> argument : pending.poll().getConstructor().getArguments()) {
                 types.add(argument.getType());
+                for (BeanDefinition<?> candidate : beanContext.getBeanDefinitions(argument.getType())) {
+                    if (visited.add(candidate)) {
+                        types.add(candidate.getBeanType());
+                        pending.add(candidate);
+                    }
+                }
             }
         }
         return types;

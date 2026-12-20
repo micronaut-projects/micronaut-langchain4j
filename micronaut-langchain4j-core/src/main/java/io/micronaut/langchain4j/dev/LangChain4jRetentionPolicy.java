@@ -21,10 +21,12 @@ import io.micronaut.context.BeanLocator;
 import io.micronaut.context.BeanProvider;
 import io.micronaut.context.BeanRegistration;
 import io.micronaut.context.ConfigurableBeanContext;
+import io.micronaut.context.WatchableBeanContext;
 import io.micronaut.context.annotation.Retain;
 import io.micronaut.context.env.DevelopmentActive;
 import io.micronaut.context.event.ApplicationEventPublisher;
 import io.micronaut.context.reload.BeanRetentionPolicy;
+import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.type.Argument;
 import io.micronaut.core.value.PropertyResolver;
@@ -37,16 +39,23 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Queue;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Predicate;
 
 /**
  * Refuses to retain a LangChain4j model or embedding store across a development restart when it may hold what the
- * restart does not keep. The generated factories, and the handwritten Bedrock Titan one, mark the models and stores
- * they produce with {@link Retain}. The context checks what the bean received through injection, and what the
+ * restart does not keep. The factories generated for a provider, whatever its package, and the handwritten Bedrock
+ * Titan one, mark the models and stores they produce with {@link Retain} and {@link RetainedByLangChain4j}, which this
+ * policy checks. The context checks what the bean received through injection, and what the
  * configuration beans and builders it was made from received; it cannot see what a listener of the application gave
  * one of those beans as the context created it, such as a chat model listener added to a model builder, which is not
  * injected.
@@ -67,6 +76,10 @@ import java.util.function.Predicate;
  * <p>What LangChain4j itself loads from the application, such as a service provider the application declares, is not
  * seen.</p>
  *
+ * <p>A listener the stopping generation does not have, one the next generation adds, is not seen as it stops: the next
+ * generation creates again, as it starts, a bean it adopted that such a listener customizes
+ * ({@link #recreateCustomizedRetained(WatchableBeanContext)}).</p>
+ *
  * <p>It abstains on any other bean. It runs in development mode only, as a context stops for a restart, and never on
  * a request.</p>
  *
@@ -79,7 +92,11 @@ import java.util.function.Predicate;
 final class LangChain4jRetentionPolicy implements BeanRetentionPolicy {
 
     private static final Logger LOG = LoggerFactory.getLogger(LangChain4jRetentionPolicy.class);
-    private static final String MODULE_PACKAGE = "io.micronaut.langchain4j.";
+    /**
+     * The beans this policy left to the context as a context stopped, which the next generation checks: held weakly, so
+     * that one no context adopted does not keep its generation reachable.
+     */
+    private static final Queue<WeakReference<Object>> LEFT_TO_CONTEXT = new ConcurrentLinkedQueue<>();
     private static final Class<?>[] CONTEXT_BOUND = {
         BeanLocator.class,
         BeanProvider.class,
@@ -120,6 +137,8 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy {
             reason = contextBound(definition);
         }
         if (reason == null) {
+            // the next generation checks it against its own listeners, should the context retain it
+            LEFT_TO_CONTEXT.add(new WeakReference<>(registration.bean()));
             return Decision.ABSTAIN;
         }
         if (LOG.isDebugEnabled()) {
@@ -129,11 +148,52 @@ final class LangChain4jRetentionPolicy implements BeanRetentionPolicy {
     }
 
     /**
-     * Whether a bean is one this module marks retained: produced by a factory of this module with {@link Retain}.
+     * Creates again, as a generation starts, the models and stores it adopted from the previous one that a listener of
+     * the application customizes: the previous generation would have refused to retain them had it seen that listener,
+     * so it is new in this one, and the bean never received what it gives. They are the beans the previous generation's
+     * policy left to the context, which this one adopted; any other is left alone.
+     *
+     * @param context The context of the generation that starts
+     * @return The beans created again, for the log
+     */
+    static List<String> recreateCustomizedRetained(WatchableBeanContext context) {
+        ApplicationListeners listeners = null;
+        List<String> recreated = new ArrayList<>();
+        for (Iterator<WeakReference<Object>> candidates = LEFT_TO_CONTEXT.iterator(); candidates.hasNext(); ) {
+            WeakReference<Object> candidate = candidates.next();
+            Object bean = candidate.get();
+            if (bean == null) {
+                // collected: no context adopted it
+                candidates.remove();
+                continue;
+            }
+            BeanRegistration<Object> registration = context.findBeanRegistration(bean).orElse(null);
+            if (registration == null) {
+                // not adopted here: left for the context that adopted it, which may be starting meanwhile
+                continue;
+            }
+            candidates.remove();
+            if (listeners == null) {
+                listeners = new ApplicationListeners(context, runtimeClassPredicate().negate());
+            }
+            String reason = listeners.customizing(registration.getBeanDefinition());
+            if (reason != null && context.recreate(bean)) {
+                recreated.add(registration.getIdentifier().getName());
+                if (LOG.isDebugEnabled()) {
+                    LOG.debug("Created [{}] again, which the restart retained: {}", bean, reason);
+                }
+            }
+        }
+        return recreated;
+    }
+
+    /**
+     * Whether a bean is one this module marks retained: produced with {@link Retain} by a factory of LangChain4j that
+     * marks it {@link RetainedByLangChain4j}, as the factories generated for any provider do.
      */
     private static boolean isRetainedByThisModule(BeanDefinition<?> definition) {
-        return definition.getAnnotationMetadata().getDeclaredMetadata().hasStereotype(Retain.class)
-            && definition.getDeclaringType().map(type -> type.getName().startsWith(MODULE_PACKAGE)).orElse(false);
+        AnnotationMetadata declared = definition.getAnnotationMetadata().getDeclaredMetadata();
+        return declared.hasAnnotation(RetainedByLangChain4j.class) && declared.hasStereotype(Retain.class);
     }
 
     private synchronized ApplicationListeners listeners() {
