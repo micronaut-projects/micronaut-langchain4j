@@ -264,28 +264,30 @@ final class ApplicationListeners {
      * context collects beans into, the map bean it injects as it is, or else every bean of the type of its values. The
      * name or index an {@code @EachProperty} or {@code @EachBean} bean receives as a {@code @Parameter} is not a bean.
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private Collection<? extends BeanDefinition<?>> resolve(Argument<?> argument, BeanDefinition<?> receiver) {
-        Qualifier qualifier;
-        if (argument.getAnnotationMetadata().hasAnnotation(Parameter.class)) {
-            if (isIteratedBy(argument, receiver)) {
-                return iterated(argument.getType(), receiver.getDeclaredQualifier());
-            }
-            if (isFromConfigurationPath(argument)) {
-                return List.of();
-            }
-            qualifier = receiver.getDeclaredQualifier();
-        } else {
-            qualifier = Qualifiers.forArgument(argument);
-            if (qualifier == null && isIteratedBy(argument, receiver)) {
-                return iterated(argument.getType(), receiver.getDeclaredQualifier());
-            }
+        boolean parameter = argument.getAnnotationMetadata().hasAnnotation(Parameter.class);
+        if (parameter && isFromConfigurationPath(argument) && !isIteratedBy(argument, receiver)) {
+            return List.of();
         }
-        Class<?> type = argument.getType();
+        Qualifier<?> qualifier = parameter ? receiver.getDeclaredQualifier() : Qualifiers.forArgument(argument);
+        if ((parameter || qualifier == null) && isIteratedBy(argument, receiver)) {
+            return iterated(argument.getType(), receiver.getDeclaredQualifier());
+        }
         Class<?> element = injectedType(argument);
         if (qualifier == null && isInnerConfiguration(element, receiver)) {
             return iterated(element, receiver.getDeclaredQualifier());
         }
+        return classified(argument, element, qualifier);
+    }
+
+    /**
+     * The definitions of the beans an argument receives with a qualifier, as the processor of the context classifies
+     * what the argument is: beans collected into a collection, an array, a map or a stream, the bean a registration
+     * registers, or a single bean.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private Collection<? extends BeanDefinition<?>> classified(Argument<?> argument, Class<?> element, @Nullable Qualifier qualifier) {
+        Class<?> type = argument.getType();
         if (argument.isArray() || Collection.class.isAssignableFrom(type)) {
             Argument<?> elements = argument.isArray()
                 ? argument.getFirstTypeVariable().filter(parameter -> parameter.getType() == element).orElse((Argument) Argument.of(element))
