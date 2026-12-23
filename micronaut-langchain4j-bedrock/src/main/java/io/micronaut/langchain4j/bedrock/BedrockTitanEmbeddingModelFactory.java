@@ -21,6 +21,8 @@ import io.micronaut.context.annotation.Context;
 import io.micronaut.context.annotation.EachBean;
 import io.micronaut.context.annotation.Factory;
 import io.micronaut.context.annotation.Primary;
+import io.micronaut.context.annotation.Retain;
+import io.micronaut.langchain4j.dev.RetainedByLangChain4j;
 
 /**
  * Factory for bedrock titan embedding model.
@@ -33,6 +35,8 @@ public class BedrockTitanEmbeddingModelFactory {
      * @return The embedding model.
      */
     @Context
+    @Retain(invalidatedBy = {"langchain4j.bedrock-titan", "langchain4j.bedrock"})
+    @RetainedByLangChain4j
     @Bean(
         typed = EmbeddingModel.class
     )
@@ -48,6 +52,8 @@ public class BedrockTitanEmbeddingModelFactory {
      */
     @Primary
     @Context
+    @Retain(invalidatedBy = {"langchain4j.bedrock-titan", "langchain4j.bedrock"})
+    @RetainedByLangChain4j
     @Bean(
         typed = EmbeddingModel.class
     )
