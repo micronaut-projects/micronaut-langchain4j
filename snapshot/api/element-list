@@ -5,6 +5,7 @@ io.micronaut.langchain4j.annotation
 io.micronaut.langchain4j.cassandra.memory
 io.micronaut.langchain4j.chatmodels.tck
 io.micronaut.langchain4j.chatmodels.tck.tests
+io.micronaut.langchain4j.dev
 io.micronaut.langchain4j.embedding
 io.micronaut.langchain4j.evaluation
 io.micronaut.langchain4j.googlegenai

@@ -88,7 +88,9 @@
                                 
                                 <div class="toc-item" style="margin-left:0"><a href="#repository"><strong>21</strong><span>Repository</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#releaseHistory"><strong>22</strong><span>Release History</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#devMode"><strong>22</strong><span>Development Mode</span></a></div>
+                                
+                                <div class="toc-item" style="margin-left:0"><a href="#releaseHistory"><strong>23</strong><span>Release History</span></a></div>
                                 
                             </div>
                         </div>
@@ -221,7 +223,9 @@
         
         <div class="toc-item" style="margin-left:0px" id="toc-item-repository"><a href="#repository"><strong>21</strong><span>Repository</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-releaseHistory"><a href="#releaseHistory"><strong>22</strong><span>Release History</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-devMode"><a href="#devMode"><strong>22</strong><span>Development Mode</span></a></div>
+        
+        <div class="toc-item" style="margin-left:0px" id="toc-item-releaseHistory"><a href="#releaseHistory"><strong>23</strong><span>Release History</span></a></div>
         
         </div>
     </div>
@@ -1425,15 +1429,15 @@ min-score = 0.6</code></pre>
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.content-retrievers.*.embedding-store</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The name of the embedding store bean, or {@code null} for the default embedding store</p></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.content-retrievers.*.embedding-model</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The name of the embedding model bean, or {@code null} for the default embedding model</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.content-retrievers.*.embedding-store</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The name of the embedding store bean, or {@code null} for the default embedding store</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
@@ -1561,21 +1565,15 @@ max-overlap-size = 80</code></pre>
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.ingestion.*.embedding-store</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The name of the embedding store bean, or {@code null} for the default embedding store</p></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.ingestion.*.embedding-model</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The name of the embedding model bean, or {@code null} for the default embedding model</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.ingestion.*.sources</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.util.List</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The locations of the documents</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.ingestion.*.embedding-store</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The name of the embedding store bean, or {@code null} for the default embedding store</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
@@ -1585,15 +1583,9 @@ max-overlap-size = 80</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.ingestion.*.recursive</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.ingestion.*.ingest-on-startup</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Whether the documents of the sub-directories of the file system sources are loaded</p></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.ingestion.*.max-segment-size</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">int</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The maximum size of a segment, in characters</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether the documents of the sources are ingested when the application starts</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
@@ -1603,9 +1595,21 @@ max-overlap-size = 80</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.ingestion.*.ingest-on-startup</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.ingestion.*.max-segment-size</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">int</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The maximum size of a segment, in characters</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.ingestion.*.recursive</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Whether the documents of the sources are ingested when the application starts</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether the documents of the sub-directories of the file system sources are loaded</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.ingestion.*.sources</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.util.List</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The locations of the documents</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 </tbody>
@@ -1788,15 +1792,9 @@ max-results = 3</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.retrieval-augmentors.*.scoring-model</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The name of the scoring model bean that re-ranks the content</p></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.retrieval-augmentors.*.re-rank</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Whether the content is re-ranked</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.retrieval-augmentors.*.max-results</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The maximum number of re-ranked contents passed to the model</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
@@ -1806,9 +1804,15 @@ max-results = 3</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.retrieval-augmentors.*.max-results</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The maximum number of re-ranked contents passed to the model</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.retrieval-augmentors.*.re-rank</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether the content is re-ranked</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.rag.retrieval-augmentors.*.scoring-model</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The name of the scoring model bean that re-ranks the content</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 </tbody>
@@ -6273,15 +6277,15 @@ tool-executor = "virtual"</code></pre>
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.ai-services.*.max-tool-calling-round-trips</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Sets the maximum number of tool calling round trips with the model per AI service call. Defaults to LangChain4j&#8217;s limit.</p></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.ai-services.*.execute-tools-concurrently</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Sets whether the tools requested in a single model response are executed concurrently. Defaults to {@code false}.</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.ai-services.*.max-tool-calling-round-trips</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Sets the maximum number of tool calling round trips with the model per AI service call. Defaults to LangChain4j&#8217;s limit.</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
@@ -9446,18 +9450,6 @@ langchain4j.chatMemory.maxTokens = 4000</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.chat-memory.store</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The name of the chat memory store bean</p></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.chat-memory.type</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../api/io/micronaut/langchain4j/store/memory/chat/ChatMemoryConfiguration.Type.html">ChatMemoryConfiguration$Type</a></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">How the memory evicts old messages</p></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.chat-memory.max-messages</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The maximum number of messages of a message window memory</p></td>
@@ -9467,6 +9459,18 @@ langchain4j.chatMemory.maxTokens = 4000</code></pre>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.chat-memory.max-tokens</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The maximum number of tokens of a token window memory</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.chat-memory.store</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The name of the chat memory store bean</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.chat-memory.type</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><a href="../api/io/micronaut/langchain4j/store/memory/chat/ChatMemoryConfiguration.Type.html">ChatMemoryConfiguration$Type</a></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">How the memory evicts old messages</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 </tbody>
@@ -11289,21 +11293,9 @@ location = "us-central1"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.google-gen-ai.vertex-ai</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Whether Vertex AI is used instead of the Gemini API</p></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.google-gen-ai.project-id</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.google-gen-ai.api-version</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The Google Cloud project of Vertex AI</p></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.google-gen-ai.location</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The location of Vertex AI</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The version of the API</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
@@ -11313,15 +11305,9 @@ location = "us-central1"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.google-gen-ai.api-version</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.google-gen-ai.location</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The version of the API</p></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.google-gen-ai.timeout</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.time.Duration</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The timeout of the requests</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The location of Vertex AI</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
@@ -11334,6 +11320,24 @@ location = "us-central1"</code></pre>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.google-gen-ai.max-connections-per-host</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The maximum number of connections of the HTTP client per host</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.google-gen-ai.project-id</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The Google Cloud project of Vertex AI</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.google-gen-ai.timeout</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.time.Duration</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The timeout of the requests</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.google-gen-ai.vertex-ai</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether Vertex AI is used instead of the Gemini API</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 </tbody>
@@ -11819,10 +11823,10 @@ model-name = "embed-v4.0"</code></pre>
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.cohere.enabled</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.cohere.api-key</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
 <td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">true</p></td>
+<td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.cohere.base-url</code></p></td>
@@ -11831,16 +11835,10 @@ model-name = "embed-v4.0"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.cohere.api-key</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.cohere.enabled</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
 <td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.cohere.timeout</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.time.Duration</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">true</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.cohere.log-requests</code></p></td>
@@ -11853,6 +11851,12 @@ model-name = "embed-v4.0"</code></pre>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">false</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.cohere.timeout</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.time.Duration</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
 </tr>
 </tbody>
 </table>
@@ -11998,10 +12002,10 @@ model-name = "jina-embeddings-v3"</code></pre>
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.jina.enabled</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.jina.api-key</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
 <td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">true</p></td>
+<td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.jina.base-url</code></p></td>
@@ -12010,16 +12014,10 @@ model-name = "jina-embeddings-v3"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.jina.api-key</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.jina.enabled</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
 <td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.jina.timeout</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.time.Duration</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">true</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.jina.log-requests</code></p></td>
@@ -12032,6 +12030,12 @@ model-name = "jina-embeddings-v3"</code></pre>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">false</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.jina.timeout</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.time.Duration</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
 </tr>
 </tbody>
 </table>
@@ -12177,10 +12181,10 @@ model-name = "voyage-3.5"</code></pre>
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.voyage-ai.enabled</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.voyage-ai.api-key</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
 <td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">true</p></td>
+<td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.voyage-ai.base-url</code></p></td>
@@ -12189,16 +12193,10 @@ model-name = "voyage-3.5"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.voyage-ai.api-key</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.voyage-ai.enabled</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
 <td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.voyage-ai.timeout</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.time.Duration</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">true</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.voyage-ai.log-requests</code></p></td>
@@ -12211,6 +12209,12 @@ model-name = "voyage-3.5"</code></pre>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">false</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.voyage-ai.timeout</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.time.Duration</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
 </tr>
 </tbody>
 </table>
@@ -12559,67 +12563,13 @@ consistency-level = "STRONG"</code></pre>
 </thead>
 <tbody>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.milvus-client</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.client.MilvusClientV2</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.host</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.port</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.auto-flush-on-insert</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.collection-name</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.dimension</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.index-type</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.common.IndexParam$IndexType</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.metric-type</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.common.IndexParam$MetricType</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.uri</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.token</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.username</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.password</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
@@ -12631,19 +12581,19 @@ consistency-level = "STRONG"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.retrieve-embeddings-on-search</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.auto-flush-on-insert</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.database-name</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.dimension</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.host</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
@@ -12655,13 +12605,103 @@ consistency-level = "STRONG"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.index-type</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.common.IndexParam$IndexType</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.metadata-field-name</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.metric-type</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.common.IndexParam$MetricType</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.milvus-client</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.client.MilvusClientV2</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.password</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.port</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.ranker</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">dev.langchain4j.store.embedding.milvus.v2.MilvusV2Ranker</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.retrieve-embeddings-on-search</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.search-mode</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">dev.langchain4j.store.embedding.milvus.v2.MilvusV2EmbeddingStore$SearchMode</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.sparse-index-type</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.common.IndexParam$IndexType</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.sparse-metric-type</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.common.IndexParam$MetricType</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.sparse-mode</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">dev.langchain4j.store.embedding.milvus.v2.MilvusV2EmbeddingStore$MilvusSparseMode</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.sparse-vector-field-name</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.text-field-name</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.metadata-field-name</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.token</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.uri</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.username</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
@@ -12673,103 +12713,13 @@ consistency-level = "STRONG"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.sparse-vector-field-name</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.ranker</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">dev.langchain4j.store.embedding.milvus.v2.MilvusV2Ranker</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.sparse-metric-type</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.common.IndexParam$MetricType</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.sparse-index-type</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.common.IndexParam$IndexType</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.sparse-mode</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">dev.langchain4j.store.embedding.milvus.v2.MilvusV2EmbeddingStore$MilvusSparseMode</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-store.search-mode</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">dev.langchain4j.store.embedding.milvus.v2.MilvusV2EmbeddingStore$SearchMode</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.milvus-client</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.client.MilvusClientV2</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.host</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.port</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.auto-flush-on-insert</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.collection-name</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.dimension</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.index-type</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.common.IndexParam$IndexType</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.metric-type</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.common.IndexParam$MetricType</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.uri</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.token</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.username</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.password</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
@@ -12781,19 +12731,19 @@ consistency-level = "STRONG"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.retrieve-embeddings-on-search</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.auto-flush-on-insert</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.database-name</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.dimension</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.host</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
@@ -12805,8 +12755,8 @@ consistency-level = "STRONG"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.text-field-name</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.index-type</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.common.IndexParam$IndexType</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
@@ -12817,14 +12767,26 @@ consistency-level = "STRONG"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.vector-field-name</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.metric-type</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.common.IndexParam$MetricType</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.milvus-client</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.client.MilvusClientV2</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.password</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.sparse-vector-field-name</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.port</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
@@ -12835,8 +12797,14 @@ consistency-level = "STRONG"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.sparse-metric-type</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.common.IndexParam$MetricType</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.retrieve-embeddings-on-search</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.search-mode</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">dev.langchain4j.store.embedding.milvus.v2.MilvusV2EmbeddingStore$SearchMode</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
@@ -12847,14 +12815,50 @@ consistency-level = "STRONG"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.sparse-metric-type</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">io.milvus.v2.common.IndexParam$MetricType</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.sparse-mode</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">dev.langchain4j.store.embedding.milvus.v2.MilvusV2EmbeddingStore$MilvusSparseMode</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.search-mode</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">dev.langchain4j.store.embedding.milvus.v2.MilvusV2EmbeddingStore$SearchMode</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.sparse-vector-field-name</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.text-field-name</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.token</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.uri</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.username</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.milvus-v2.embedding-stores.*.vector-field-name</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
@@ -13746,48 +13750,6 @@ object-class = "Document"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.scheme</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.host</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.port</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.use-grpc-for-inserts</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.secured-grpc</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.grpc-port</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.object-class</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.avoid-dups</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
 <td class="tableblock halign-left valign-top"></td>
@@ -13800,13 +13762,13 @@ object-class = "Document"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.metadata-keys</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.util.Collection</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.grpc-port</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.text-field-name</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.host</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
@@ -13818,49 +13780,49 @@ object-class = "Document"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.metadata-keys</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.util.Collection</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.object-class</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.port</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.scheme</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.secured-grpc</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.text-field-name</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-store.use-grpc-for-inserts</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.api-key</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.scheme</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.host</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.port</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.use-grpc-for-inserts</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.secured-grpc</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.grpc-port</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.object-class</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
@@ -13878,8 +13840,50 @@ object-class = "Document"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.grpc-port</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.host</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.metadata-field-name</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.metadata-keys</code></p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">java.util.Collection</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.object-class</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.port</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Integer</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.scheme</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.secured-grpc</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
@@ -13890,8 +13894,8 @@ object-class = "Document"</code></pre>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
 <tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.metadata-field-name</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>langchain4j.weaviate.embedding-stores.*.use-grpc-for-inserts</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.Boolean</p></td>
 <td class="tableblock halign-left valign-top"></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
@@ -14023,7 +14027,96 @@ object-class = "Document"</code></pre>
 <p><a href="https://github.com/micronaut-projects/micronaut-langchain4j">https://github.com/micronaut-projects/micronaut-langchain4j</a></p>
 </div>
 
-<h1 id="releaseHistory"><a class="anchor" href="#releaseHistory"></a>22 Release History</h1>
+<h1 id="devMode"><a class="anchor" href="#devMode"></a>22 Development Mode</h1>
+
+<div class='contribute-btn'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-langchain4j/edit/2.5.x/src/main/docs/guide/devMode.adoc"'>
+        <i class='fa fa-pencil-square-o'></i> Improve this doc
+    </button>
+</div>
+
+
+<div class="paragraph">
+<p>In development mode (<code>micronaut.dev.enabled</code>, which <code>./gradlew mnDev</code> and <code>mvn mn:dev</code> set), the application restarts on a new generation after a change of its classes, and some beans are kept across the restart.</p>
+</div>
+<div class="sect1">
+<h2 id="_what_is_kept_across_a_restart">What is kept across a restart</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>The models and the embedding stores that the <code>langchain4j.*</code> configuration defines (chat, streaming chat, embedding, image and moderation models, and the embedding stores of the store modules) are kept when they hold nothing that a restart replaces. A model of a provider whose client is costly to build, such as the AWS, Google or OCI SDK clients, or an in-process model such as Jlama, whose weights are loaded once, is then reused by the next generation.</p>
+</div>
+<div class="paragraph">
+<p>A change of configuration under the provider&#8217;s prefix, such as <code>langchain4j.ollama</code> or <code>langchain4j.openai</code>, releases its models and stores: the next generation creates them again from the new configuration.</p>
+</div>
+<div class="paragraph">
+<p>The embedding stores built on a client or a data source of another module, such as those of MongoDB Atlas, Oracle and PGVector, are not kept by this module: they hold a bean of that module.</p>
+</div>
+<div class="paragraph">
+<p>A model or a store is not kept, and is created again on each restart, when the context or the module refuses it.</p>
+</div>
+<div class="paragraph">
+<p>The context refuses a bean made from a configuration that holds something bound to the context, such as a provider or a proxy, or a class that the restart replaces. It logs this at <code>WARN</code> under <code>io.micronaut.context.lifecycle</code>.</p>
+</div>
+<div class="paragraph">
+<p>The module decides from how the bean was made, as the context knows it: the beans it was made from, such as its builder and its configuration, as the dependency graph records them, and the listeners of the context. It does not read the objects LangChain4j built. It refuses a model or a store made from:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>a bean that a <code>BeanCreatedEventListener</code> or <code>BeanInitializedEventListener</code> of the application applies to, such as the model builder, whatever the listener gave it: what a listener adds, a chat model listener for example, is not injected, so the context does not see it;</p>
+</li>
+<li>
+<p>a bean that received the context, a provider, the environment or the event publisher, which resolve through the stopped context.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>A listener that the restarted application adds, which the generation that retained the model did not have, is applied too: the new generation creates the model again from a builder the listener customizes, also when a listener of the application or of a library wraps the retained model, and when the first attempt to start the new generation failed. So is a listener of a bean the configuration of the model receives, such as the HTTP client builder, and so is a chat model listener the application adds, which the configuration injects. A listener that customizes the builder of one named model leaves the others retained.</p>
+</div>
+<div class="paragraph">
+<p>The models of a provider of another library, which uses the module&#8217;s <code>@Lang4jConfig</code> to generate its factories, are checked in the same way.
+What LangChain4j loads from the application itself, such as a service provider the application declares, is not seen by either.</p>
+</div>
+<div class="paragraph">
+<p>It logs what it found at <code>DEBUG</code> under <code>io.micronaut.langchain4j.dev</code>, and the context logs that the module refused the bean at <code>DEBUG</code> under <code>io.micronaut.context.lifecycle</code>.</p>
+</div>
+<div class="paragraph">
+<p>The context asks the module before it makes its own checks, so a bean that both would refuse is reported as refused by the module. This is the case of a model built on the Micronaut HTTP client that the providers use by default: it resolves its client through the context, so it is created again in each generation, and the refusal logged is the module&#8217;s. The event loops of the HTTP client are kept by the development runtime.</p>
+</div>
+<div class="paragraph">
+<p>The in-memory embedding stores and chat memory stores are not kept: the application fills them as it starts, and would fill them twice.</p>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_what_is_rebuilt">What is rebuilt</h2>
+<div class="sectionbody">
+<div class="paragraph">
+<p>An AI service is built on its first call, from the tools, models, chat memory and retrievers of its generation. A restart builds it again, from the classes of the new generation. A change of a method body applied without a restart runs the new body in the tools already built.</p>
+</div>
+<div class="paragraph">
+<p>Without a restart:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>A <code>@Tool</code> method or an <code>@AiService</code> added, removed or replaced, or a reload that retires a class loader, builds the AI services again on their next call, with the current tools.</p>
+</li>
+<li>
+<p>A change of the file an in-memory embedding store is read from (<code>langchain4j.in-memory.embedding-stores.<strong>.path</code>) recreates that store, and builds the AI services again. A store read from its inline JSON (<code>langchain4j.in-memory.embedding-stores.</strong>.json</code>), which wins over the file, is not recreated, and neither is a store when another file of the same name changes in another directory, such as a copy of a classpath file in another resource root that the copy the store was read from, a file or an entry of a JAR, shadows: the embeddings the application added to it are kept.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>An <code>@AgenticService</code> is built on its first call too. Without a restart, the same changes build it again on its next call, and so does an <code>@AgenticService</code> added, removed or replaced.</p>
+</div>
+<div class="paragraph">
+<p>A prompt template that an AI service reads from a resource, with <code>fromResource</code>, is read on each call, so its next call uses the changed file.</p>
+</div>
+</div>
+</div>
+
+<h1 id="releaseHistory"><a class="anchor" href="#releaseHistory"></a>23 Release History</h1>
 
 <div class='contribute-btn'>
     <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-langchain4j/edit/2.5.x/src/main/docs/guide/releaseHistory.adoc"'>

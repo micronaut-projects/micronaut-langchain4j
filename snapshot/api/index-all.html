@@ -316,6 +316,8 @@ reports that their compensating actions are not registered.</div>
 <div class="block">Configures an AI service: its chat requests carry the provided schemas, and its chat model declares
 <code>Capability.RESPONSE_FORMAT_JSON_SCHEMA</code> if needed, see <a href="io/micronaut/langchain4j/jsonschema/StructuredOutputSchemas.html#declaresJsonSchemaCapability(dev.langchain4j.model.chat.ChatModel)"><code>StructuredOutputSchemas.declaresJsonSchemaCapability(ChatModel)</code></a>.</div>
 </dd>
+<dt><a href="io/micronaut/langchain4j/dev/RetiredAiServiceMethodsEviction.html#configure(io.micronaut.context.ApplicationContext)" class="member-name-link">configure(ApplicationContext)</a> - Method in class io.micronaut.langchain4j.dev.<a href="io/micronaut/langchain4j/dev/RetiredAiServiceMethodsEviction.html" title="class in io.micronaut.langchain4j.dev">RetiredAiServiceMethodsEviction</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/langchain4j/utils/RetrievalUtils.html#configureRetrieval(io.micronaut.context.BeanContext,java.lang.String,java.util.function.Consumer,java.util.function.Consumer)" class="member-name-link">configureRetrieval(BeanContext, String, Consumer, Consumer)</a> - Static method in class io.micronaut.langchain4j.utils.<a href="io/micronaut/langchain4j/utils/RetrievalUtils.html" title="class in io.micronaut.langchain4j.utils">RetrievalUtils</a></dt>
 <dd>
 <div class="block">Configures retrieval for a service.</div>
@@ -438,6 +440,11 @@ requests carry the provided schemas.</div>
 <dt><a href="io/micronaut/langchain4j/aiservices/AiServiceCreationContext.html#definition()" class="member-name-link">definition()</a> - Method in record class io.micronaut.langchain4j.aiservices.<a href="io/micronaut/langchain4j/aiservices/AiServiceCreationContext.html" title="class in io.micronaut.langchain4j.aiservices">AiServiceCreationContext</a></dt>
 <dd>
 <div class="block">Returns the value of the <a href="./io/micronaut/langchain4j/aiservices/AiServiceCreationContext.html#param-definition"><code>definition</code></a> record component.</div>
+</dd>
+<dt><a href="io/micronaut/langchain4j/dev/DevelopmentServicesRebuild.html" class="type-name-link" title="interface in io.micronaut.langchain4j.dev">DevelopmentServicesRebuild</a> - Interface in <a href="io/micronaut/langchain4j/dev/package-summary.html">io.micronaut.langchain4j.dev</a></dt>
+<dd>
+<div class="block">What else to build again when the development runtime rebuilds the AI services, for the modules that build their own
+services from the same tools, models and retrievers, on top of this one.</div>
 </dd>
 <dt><a href="io/micronaut/langchain4j/test/ScriptedChatModel.html#doChat(dev.langchain4j.model.chat.request.ChatRequest)" class="member-name-link">doChat(ChatRequest)</a> - Method in class io.micronaut.langchain4j.test.<a href="io/micronaut/langchain4j/test/ScriptedChatModel.html" title="class in io.micronaut.langchain4j.test">ScriptedChatModel</a></dt>
 <dd>&nbsp;</dd>
@@ -1002,6 +1009,11 @@ into segments, embedded with the embedding model and stored.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/langchain4j/chatmodels/tck/tests/package-summary.html">io.micronaut.langchain4j.chatmodels.tck.tests</a> - package io.micronaut.langchain4j.chatmodels.tck.tests</dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/langchain4j/dev/package-summary.html">io.micronaut.langchain4j.dev</a> - package io.micronaut.langchain4j.dev</dt>
+<dd>
+<div class="block">Development mode support: what survives a restart of the application, and what is rebuilt when its classes or
+resources change.</div>
+</dd>
 <dt><a href="io/micronaut/langchain4j/embedding/package-summary.html">io.micronaut.langchain4j.embedding</a> - package io.micronaut.langchain4j.embedding</dt>
 <dd>
 <div class="block">Classes related with the creation of in-memory <code>EmbeddingStore</code>.</div>
@@ -1185,7 +1197,9 @@ into segments, embedded with the embedding model and stored.</div>
 <div class="block">Configuration for an individual property.</div>
 </dd>
 <dt><a href="io/micronaut/langchain4j/processor/Langchain4jConfigVisitor.html" class="type-name-link" title="class in io.micronaut.langchain4j.processor">Langchain4jConfigVisitor</a> - Class in <a href="io/micronaut/langchain4j/processor/package-summary.html">io.micronaut.langchain4j.processor</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="block">Generates the configuration and the model factories of a LangChain4j provider annotated with <a href="io/micronaut/langchain4j/annotation/Lang4jConfig.html" title="annotation interface in io.micronaut.langchain4j.annotation"><code>Lang4jConfig</code></a>.</div>
+</dd>
 <dt><a href="io/micronaut/langchain4j/processor/Langchain4jConfigVisitor.html#%3Cinit%3E()" class="member-name-link">Langchain4jConfigVisitor()</a> - Constructor for class io.micronaut.langchain4j.processor.<a href="io/micronaut/langchain4j/processor/Langchain4jConfigVisitor.html" title="class in io.micronaut.langchain4j.processor">Langchain4jConfigVisitor</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/langchain4j/chatmodels/tck/Langchain4jProviderEnabled.html" class="type-name-link" title="interface in io.micronaut.langchain4j.chatmodels.tck">Langchain4jProviderEnabled</a> - Interface in <a href="io/micronaut/langchain4j/chatmodels/tck/package-summary.html">io.micronaut.langchain4j.chatmodels.tck</a></dt>
@@ -1700,6 +1714,11 @@ and whose static <code>@Agent</code>, <code>@Output</code>, <code>@ExitCondition
 </dl>
 <h2 class="title" id="I:R">R</h2>
 <dl class="index">
+<dt><a href="io/micronaut/langchain4j/dev/DevelopmentServicesRebuild.html#rebuild(io.micronaut.context.WatchableBeanContext)" class="member-name-link">rebuild(WatchableBeanContext)</a> - Method in interface io.micronaut.langchain4j.dev.<a href="io/micronaut/langchain4j/dev/DevelopmentServicesRebuild.html" title="interface in io.micronaut.langchain4j.dev">DevelopmentServicesRebuild</a></dt>
+<dd>
+<div class="block">Called after the tool registry and the AI service interceptor were recreated, and once for each reload applied
+in place that retires a class loader, whether or not there are tools or AI services.</div>
+</dd>
 <dt><a href="io/micronaut/langchain4j/redis/memory/RedisChatMemoryStoreConfiguration.html" class="type-name-link" title="interface in io.micronaut.langchain4j.redis.memory">RedisChatMemoryStoreConfiguration</a> - Interface in <a href="io/micronaut/langchain4j/redis/memory/package-summary.html">io.micronaut.langchain4j.redis.memory</a></dt>
 <dd>
 <div class="block">Configuration for <code>RedisChatMemoryStore.Builder</code>.</div>
@@ -1764,6 +1783,21 @@ schema of the response format (the simple name of the return type, or <code>List
 <dd>
 <div class="block">Creates an instance of a <code>ResponseFormatSchemas</code> record class.</div>
 </dd>
+<dt><a href="io/micronaut/langchain4j/dev/RetainedByLangChain4j.html" class="type-name-link" title="annotation interface in io.micronaut.langchain4j.dev">RetainedByLangChain4j</a> - Annotation Interface in <a href="io/micronaut/langchain4j/dev/package-summary.html">io.micronaut.langchain4j.dev</a></dt>
+<dd>
+<div class="block">Marks a model or an embedding store that a factory of LangChain4j, generated for a provider annotated with
+<code>Lang4jConfig</code> in whatever package, or written by hand, retains across a development restart with
+<code>Retain</code>: the <code>LangChain4jRetentionPolicy</code> checks the beans it marks before the context retains them.</div>
+</dd>
+<dt><a href="io/micronaut/langchain4j/dev/RetiredAiServiceMethodsEviction.html" class="type-name-link" title="class in io.micronaut.langchain4j.dev">RetiredAiServiceMethodsEviction</a> - Class in <a href="io/micronaut/langchain4j/dev/package-summary.html">io.micronaut.langchain4j.dev</a></dt>
+<dd>
+<div class="block">Removes the AI service methods of the retired generations from those LangChain4j validated as the context of the
+next generation is configured, before it creates any bean: the generation that a development restart stopped has
+served the requests it drained and stopped its executors, and the next one has started nothing, so no AI service
+call adds to the set meanwhile, which LangChain4j does without a lock.</div>
+</dd>
+<dt><a href="io/micronaut/langchain4j/dev/RetiredAiServiceMethodsEviction.html#%3Cinit%3E()" class="member-name-link">RetiredAiServiceMethodsEviction()</a> - Constructor for class io.micronaut.langchain4j.dev.<a href="io/micronaut/langchain4j/dev/RetiredAiServiceMethodsEviction.html" title="class in io.micronaut.langchain4j.dev">RetiredAiServiceMethodsEviction</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/langchain4j/rag/RetrievalAugmentorConfiguration.html" class="type-name-link" title="class in io.micronaut.langchain4j.rag">RetrievalAugmentorConfiguration</a> - Class in <a href="io/micronaut/langchain4j/rag/package-summary.html">io.micronaut.langchain4j.rag</a></dt>
 <dd>
 <div class="block">Configures a <code>DefaultRetrievalAugmentor</code> that retrieves content from one or more content
@@ -2065,7 +2099,9 @@ which <code>langchain4j-reactor</code> supports and which is the <code>Publisher
 <dt><a href="io/micronaut/langchain4j/testutils/OllamaUtils.html#TOOL_MODEL_NAME" class="member-name-link">TOOL_MODEL_NAME</a> - Static variable in class io.micronaut.langchain4j.testutils.<a href="io/micronaut/langchain4j/testutils/OllamaUtils.html" title="class in io.micronaut.langchain4j.testutils">OllamaUtils</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/langchain4j/processor/ToolAnnotationTransformer.html" class="type-name-link" title="class in io.micronaut.langchain4j.processor">ToolAnnotationTransformer</a> - Class in <a href="io/micronaut/langchain4j/processor/package-summary.html">io.micronaut.langchain4j.processor</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="block">Makes the methods annotated with LangChain4j's <code>Tool</code> executable and reflectively accessible.</div>
+</dd>
 <dt><a href="io/micronaut/langchain4j/processor/ToolAnnotationTransformer.html#%3Cinit%3E()" class="member-name-link">ToolAnnotationTransformer()</a> - Constructor for class io.micronaut.langchain4j.processor.<a href="io/micronaut/langchain4j/processor/ToolAnnotationTransformer.html" title="class in io.micronaut.langchain4j.processor">ToolAnnotationTransformer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/langchain4j/aiservices/AiServiceDef.html#toolProviders()" class="member-name-link">toolProviders()</a> - Method in record class io.micronaut.langchain4j.aiservices.<a href="io/micronaut/langchain4j/aiservices/AiServiceDef.html" title="class in io.micronaut.langchain4j.aiservices">AiServiceDef</a></dt>
