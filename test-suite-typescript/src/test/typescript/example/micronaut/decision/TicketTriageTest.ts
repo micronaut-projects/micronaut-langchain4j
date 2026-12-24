@@ -22,9 +22,8 @@ export class TicketTriageTest {
         Assertions.assertFalse(triage.isSpam("I was charged twice"));
         Assertions.assertEquals(Team.BILLING, triage.route("I was charged twice"));
         const choice = triage.routeWithProbabilities("I was charged twice");
-        // what a Choice holds are the constants of the Java enum
-        Assertions.assertEquals("BILLING", `${choice.value()}`);
-        Assertions.assertEquals(0.9, choice.probabilityOf(choice.value()));
+        Assertions.assertTrue(choice.value() === Team.BILLING);
+        Assertions.assertEquals(0.9, choice.probabilityOf(Team.BILLING));
     }
 }
 
