@@ -6,6 +6,11 @@ snippet::example.micronaut.aiservice.Friend[source="main"]
 <1> Define an interface annotated with ann:langchain4j.annotation.AiService[]
 <2> Use Langchain4j annotations like `@SystemMessage`
 
+[.lang-scala]
+--
+NOTE: In Scala, an AI service is a trait. LangChain4j reads its Java signature, so use Java types there, such as `java.util.List` instead of Scala's `List`.
+--
+
 [.lang-python]
 NOTE: In Python an AI service is an abstract class (`abc.ABC`) whose methods are declared with `...` bodies; the decorators mirror the LangChain4j annotations.
 

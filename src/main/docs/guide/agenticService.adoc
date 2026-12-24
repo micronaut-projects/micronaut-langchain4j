@@ -180,6 +180,11 @@ snippet::example.micronaut.agentic.WorldClockAgent[source=main]
 <1> The tool of the MCP server to call. The arguments of the tool are the parameters of the method, read from the agentic scope.
 <2> The Micronaut MCP client bean named `time-server`, configured under `micronaut.mcp.client.http.time-server` (see <<tools, Tools>> for an MCP client configuration).
 
+[.lang-scala]
+--
+NOTE: In Scala, declare the static methods of an agent, such as the `@McpClientSupplier` method above, in the companion object of the trait and annotate them with `scala.annotation.static`.
+--
+
 [.lang-python]
 NOTE: In Python, a class with a static function compiles to a Java interface only when it is an introduction type, so the MCP client agent above is an `@AgenticService` too.
 

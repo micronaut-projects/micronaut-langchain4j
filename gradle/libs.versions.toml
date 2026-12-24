@@ -17,6 +17,9 @@
 
 [versions]
 micronaut = "5.3.0"
+micronaut-scala = "1.0.0-M3"
+# The compiler plugin of Micronaut Scala is published once per Scala version, so this must be a version it supports
+scala = "3.9.0"
 micronaut-platform = "5.0.0-RC1"
 micronaut-groovy = "5.1.0"
 micronaut-kotlin = "5.1.0"
@@ -162,6 +165,10 @@ testcontainers-cassandra = { module = "org.testcontainers:testcontainers-cassand
 testcontainers-qdrant = { module = "org.testcontainers:testcontainers-qdrant" }
 
 astra-db-client = { module = "com.datastax.astra:astra-db-client", version.ref = "astra-db-client" }
+
+# Scala
+micronaut-runtime-scala = { module = "io.micronaut.scala:micronaut-runtime-scala", version.ref = "micronaut-scala" }
+scala3-library = { module = "org.scala-lang:scala3-library_3", version.ref = "scala" }
 
 # BOMs
 boms-langchain4j = { module = "dev.langchain4j:langchain4j-bom", version.ref = "managed-langchain4j" }
