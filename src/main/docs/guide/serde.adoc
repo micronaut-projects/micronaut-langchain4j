@@ -6,7 +6,7 @@ Micronaut Serialization maps a type with the introspection generated at compile 
 
 dependency:micronaut-serde-processor[groupId=io.micronaut.serde,scope="annotationProcessor"]
 
-[.lang-scala]
+[.multi-language-text.lang-scala]
 --
 NOTE: Scala case classes are not Java records, so they are not imported automatically: annotate them with `@Serdeable`.
 --
