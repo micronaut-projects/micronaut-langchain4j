@@ -92,6 +92,8 @@ The conversations are in a bean of their own. `@OneObject` lets all event loops 
 snippet::example.micronaut.Conversations[source=main, languages="typescript"]
 --
 
+The example expects one message at a time in each conversation: wait for the response before you send the next message, because otherwise the messages and responses get mixed up in the memory.
+
 You could invoke the previous class as illustrated in the following test:
 
 snippet::example.micronaut.AssistantWithMemoryTest[tags=test]
