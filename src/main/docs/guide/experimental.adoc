@@ -12,16 +12,23 @@ snippet::example.micronaut.decision.TicketTriage[source=main]
 <3> An enum method chooses one of the constants.
 <4> `Choice`, `Scale`, `YesNoAnswer` and `DecisionResult` also return the probabilities. A record whose fields are annotated with `@Decide` asks several questions in a single call.
 
+[.lang-typescript]
+NOTE: A `Choice<Team>` holds the constants of the Java enum, which are not equal to the members of the TypeScript `enum`: compare the text, for example `String(choice.value()) === Team.BILLING`. A method that returns `Team` returns the member itself.
+
 The parameters are sent to the model as the input, by name, so name them with `@V` unless the code is compiled with `-parameters`.
 
 The constants of the enum can be described with LangChain4j's `@Description`:
 
 snippet::example.micronaut.decision.Team[source=main]
 
+[.lang-java.lang-kotlin.lang-groovy.lang-python]
 <1> The description helps the model choose.
 
 [.lang-python]
 NOTE: A Python `Enum` compiles to a Java enum whose constants have no `@Description`: give them self-explanatory names.
+
+[.lang-typescript]
+NOTE: The members of a TypeScript `enum` cannot have decorators, so they have no `@Description`: give them self-explanatory names.
 
 A test can provide its own `DecisionModel` bean:
 
