@@ -4,14 +4,14 @@ import dev.langchain4j.data.message.UserMessage
 import dev.langchain4j.memory.ChatMemory
 import dev.langchain4j.memory.chat.MessageWindowChatMemory
 import dev.langchain4j.model.chat.ChatModel
-import jakarta.inject.Singleton
+import jakarta.inject.{Provider, Singleton}
 
 import java.util.UUID
 import scala.collection.concurrent.TrieMap
 
 @Singleton
 class AssistantWithMemory(
-  messageWindowChatMemoryBuilder: MessageWindowChatMemory.Builder,
+  messageWindowChatMemoryBuilder: Provider[MessageWindowChatMemory.Builder],
   model: ChatModel
 ):
 
@@ -36,6 +36,6 @@ class AssistantWithMemory(
     memoryId
 
   private def chatMemory(memoryId: String): ChatMemory =
-    messageWindowChatMemoryBuilder
+    messageWindowChatMemoryBuilder.get()
       .id(memoryId)
       .build()

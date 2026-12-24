@@ -166,10 +166,6 @@ testcontainers-qdrant = { module = "org.testcontainers:testcontainers-qdrant" }
 
 astra-db-client = { module = "com.datastax.astra:astra-db-client", version.ref = "astra-db-client" }
 
-# Scala
-micronaut-runtime-scala = { module = "io.micronaut.scala:micronaut-runtime-scala", version.ref = "micronaut-scala" }
-scala3-library = { module = "org.scala-lang:scala3-library_3", version.ref = "scala" }
-
 # BOMs
 boms-langchain4j = { module = "dev.langchain4j:langchain4j-bom", version.ref = "managed-langchain4j" }
 boms-langchain4j-community = { module = "dev.langchain4j:langchain4j-community-bom", version.ref = "managed-langchain4j-community" }
