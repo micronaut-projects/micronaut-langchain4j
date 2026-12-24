@@ -11,5 +11,6 @@ import org.junit.jupiter.api.{Test, TestInstance}
 class LoopingPlannerAgentTest:
 
   @Test
-  def testDeclarativeLoop(agent: LoopingPlannerAgent): Unit =
+  def testDeclarativeLoop(agent: LoopingPlannerAgent, model: AgenticTestChatModel): Unit =
     assertEquals("agentic test response", agent.translatesInLoop("music and cooking"))
+    assertEquals(3, model.calls.get())

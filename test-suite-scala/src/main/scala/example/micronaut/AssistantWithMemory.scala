@@ -22,10 +22,13 @@ class AssistantWithMemory(
       conversationId,
       throw IllegalArgumentException(s"Unknown conversation: $conversationId")
     )
-    chatMemory.add(UserMessage.from(message))
-    val answer = model.chat(chatMemory.messages()).aiMessage()
-    chatMemory.add(answer)
-    MemoryIdAndResponse(conversationId, answer.text())
+    // One turn at a time, so that concurrent calls do not mix up the messages of a conversation
+    chatMemory.synchronized {
+      chatMemory.add(UserMessage.from(message))
+      val answer = model.chat(chatMemory.messages()).aiMessage()
+      chatMemory.add(answer)
+      MemoryIdAndResponse(conversationId, answer.text())
+    }
 
   def chat(message: String): MemoryIdAndResponse =
     chat(startConversation(), message)
