@@ -85,6 +85,13 @@ The following example shows how to use the `ChatMemory`:
 
 snippet::example.micronaut.AssistantWithMemory[source=main]
 
+[.lang-typescript]
+--
+The conversations are in a bean of their own. `@OneObject` lets all event loops share it, and such a bean must not wait for the model, as the assistant does:
+
+snippet::example.micronaut.Conversations[source=main, languages="typescript"]
+--
+
 You could invoke the previous class as illustrated in the following test:
 
 snippet::example.micronaut.AssistantWithMemoryTest[tags=test]
