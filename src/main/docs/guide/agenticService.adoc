@@ -16,6 +16,9 @@ NOTE: In Python an agentic service is an abstract class (`abc.ABC`) whose method
 [.lang-python]
 NOTE: LangChain4j builds the agents reflectively from the Java interface generated for the Python class and reads the `@Agent`, `@UserMessage`, `@SequenceAgent`, ... annotations from it. `@AgenticService` and the LangChain4j annotations imply the `@AllowsReflection` hint, so the Python compiler copies them onto the generated interfaces, including those of sub-agents and workflows declared without `@AgenticService`: no `@AllowsReflection` or `micronaut.introspection.allow-reflection` option is needed. The hint for the LangChain4j annotations is added by `micronaut-langchain4j-processor`, which must be on the compile classpath.
 
+[.lang-typescript]
+NOTE: In TypeScript an agentic service, like the sub-agents that it names, is an abstract class whose methods return `provided()`: Micronaut generates a Java interface for it, which LangChain4j implements. An agent without `@AgenticService` also needs `@AllowsReflection` (`io.micronaut.core.annotation`), because LangChain4j reads its annotations by reflection.
+
 The integration interprets your annotations and uses Micronaut DI to wire the underlying LangChain4j builders.
 It supports:
 
