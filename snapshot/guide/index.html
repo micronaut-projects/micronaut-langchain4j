@@ -7335,6 +7335,7 @@ class RequestSourceFilter {
 
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.annotation.Value;
+import io.micronaut.context.env.Environment;
 import io.micronaut.langchain4j.http.client.ModelAuthProvider;
 import io.micronaut.langchain4j.http.client.ModelAuthRequest;
 import jakarta.inject.Singleton;
@@ -7345,9 +7346,11 @@ import org.jspecify.annotations.Nullable;
 public class GatewayAuthProvider implements ModelAuthProvider {
 
     private final String gatewayHost;
+    private final Environment environment;
 
-    public GatewayAuthProvider(@Value("${ai-gateway.host}") String gatewayHost) {
+    public GatewayAuthProvider(@Value("${ai-gateway.host}") String gatewayHost, Environment environment) {
         this.gatewayHost = gatewayHost;
+        this.environment = environment;
     }
 
     @Override
@@ -7360,27 +7363,32 @@ public class GatewayAuthProvider implements ModelAuthProvider {
 
     private String currentToken() {
         // for example a short-lived token of a secret manager, refreshed when it expires
-        return System.getenv().getOrDefault("AI_GATEWAY_TOKEN", "");
+        return environment.getProperty("ai-gateway.token", String.class)
+            .filter(token -&gt; !token.isBlank())
+            .orElseThrow(() -&gt; new IllegalStateException("Set ai-gateway.token, for example with AI_GATEWAY_TOKEN"));
     }
 }</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-python hljs" data-lang="python">import os
-from typing import Annotated
+<pre class="highlightjs highlight"><code class="language-python hljs" data-lang="python">from typing import Annotated
 
+from java.lang import IllegalStateException, String
 from micronaut.langchain4j.http.client import ModelAuthProvider, ModelAuthRequest
 from jakarta.inject import Singleton
 from micronaut.context.annotation import Requires, Value
+from micronaut.context.env import Environment
 
 
 @Singleton
 @Requires(property="ai-gateway.host")  # <b class="conum">(1)</b>
 class GatewayAuthProvider(ModelAuthProvider):
 
-    def __init__(self, gateway_host: Annotated[str, Value("${ai-gateway.host}")]):
+    def __init__(self, gateway_host: Annotated[str, Value("${ai-gateway.host}")],
+                 environment: Environment):
         self.gateway_host = gateway_host
+        self.environment = environment
 
     def authorization(self, request: ModelAuthRequest) -&gt; str | None:
         if self.gateway_host != request.uri().getHost():
@@ -7389,7 +7397,10 @@ class GatewayAuthProvider(ModelAuthProvider):
 
     def _current_token(self) -&gt; str:
         # for example a short-lived token of a secret manager, refreshed when it expires
-        return os.environ.get("AI_GATEWAY_TOKEN", "")</code></pre>
+        token = self.environment.getProperty("ai-gateway.token", String).orElse(None)
+        if token is None or not token.strip():
+            raise IllegalStateException("Set ai-gateway.token, for example with AI_GATEWAY_TOKEN")
+        return token</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -7398,6 +7409,7 @@ class GatewayAuthProvider(ModelAuthProvider):
 
 import io.micronaut.context.annotation.Requires
 import io.micronaut.context.annotation.Value
+import io.micronaut.context.env.Environment
 import io.micronaut.langchain4j.http.client.ModelAuthProvider
 import io.micronaut.langchain4j.http.client.ModelAuthRequest
 import jakarta.inject.Singleton
@@ -7405,7 +7417,8 @@ import jakarta.inject.Singleton
 @Singleton
 @Requires(property = "ai-gateway.host") // <b class="conum">(1)</b>
 class GatewayAuthProvider(
-    @Value("\${ai-gateway.host}") private val gatewayHost: String
+    @Value("\${ai-gateway.host}") private val gatewayHost: String,
+    private val environment: Environment
 ) : ModelAuthProvider {
 
     override fun authorization(request: ModelAuthRequest): String? {
@@ -7417,7 +7430,9 @@ class GatewayAuthProvider(
 
     private fun currentToken(): String =
         // for example a short-lived token of a secret manager, refreshed when it expires
-        System.getenv().getOrDefault("AI_GATEWAY_TOKEN", "")
+        environment.getProperty("ai-gateway.token", String::class.java)
+            .filter { it.isNotBlank() }
+            .orElseThrow { IllegalStateException("Set ai-gateway.token, for example with AI_GATEWAY_TOKEN") }
 }</code></pre>
 </div>
 </div>
@@ -7427,6 +7442,7 @@ class GatewayAuthProvider(
 
 import io.micronaut.context.annotation.Requires
 import io.micronaut.context.annotation.Value
+import io.micronaut.context.env.Environment
 import io.micronaut.langchain4j.http.client.ModelAuthProvider
 import io.micronaut.langchain4j.http.client.ModelAuthRequest
 import jakarta.inject.Singleton
@@ -7436,9 +7452,11 @@ import jakarta.inject.Singleton
 class GatewayAuthProvider implements ModelAuthProvider {
 
     private final String gatewayHost
+    private final Environment environment
 
-    GatewayAuthProvider(@Value('${ai-gateway.host}') String gatewayHost) {
+    GatewayAuthProvider(@Value('${ai-gateway.host}') String gatewayHost, Environment environment) {
         this.gatewayHost = gatewayHost
+        this.environment = environment
     }
 
     @Override
@@ -7449,9 +7467,11 @@ class GatewayAuthProvider implements ModelAuthProvider {
         "Bearer ${currentToken()}" // <b class="conum">(3)</b>
     }
 
-    private static String currentToken() {
+    private String currentToken() {
         // for example a short-lived token of a secret manager, refreshed when it expires
-        System.getenv().getOrDefault("AI_GATEWAY_TOKEN", "")
+        environment.getProperty("ai-gateway.token", String)
+            .filter { token -&gt; !token.isBlank() }
+            .orElseThrow { new IllegalStateException("Set ai-gateway.token, for example with AI_GATEWAY_TOKEN") }
     }
 }</code></pre>
 </div>
@@ -7468,7 +7488,7 @@ class GatewayAuthProvider implements ModelAuthProvider {
 </tr>
 <tr>
 <td><i class="conum" data-value="3"></i><b>3</b></td>
-<td>The value of the <code>Authorization</code> header.</td>
+<td>The value of the <code>Authorization</code> header. The request fails if the token is not configured, instead of being sent without one.</td>
 </tr>
 </table>
 </div>
@@ -9488,6 +9508,7 @@ import dev.langchain4j.memory.ChatMemory;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import jakarta.inject.Provider;
 import jakarta.inject.Singleton;
 import java.util.Map;
 import java.util.UUID;
@@ -9497,9 +9518,9 @@ import java.util.concurrent.ConcurrentHashMap;
 public class AssistantWithMemory {
     private final Map&lt;String, ChatMemory&gt; conversations = new ConcurrentHashMap&lt;&gt;();
     private final ChatModel model;
-    private final MessageWindowChatMemory.Builder messageWindowChatMemoryBuilder;
+    private final Provider&lt;MessageWindowChatMemory.Builder&gt; messageWindowChatMemoryBuilder;
 
-    public AssistantWithMemory(MessageWindowChatMemory.Builder messageWindowChatMemoryBuilder,
+    public AssistantWithMemory(Provider&lt;MessageWindowChatMemory.Builder&gt; messageWindowChatMemoryBuilder,
                                ChatModel model) {
         this.messageWindowChatMemoryBuilder = messageWindowChatMemoryBuilder;
         this.model = model;
@@ -9534,7 +9555,7 @@ public class AssistantWithMemory {
     }
 
     private ChatMemory generateChatMemory(String memoryId) {
-        return messageWindowChatMemoryBuilder
+        return messageWindowChatMemoryBuilder.get()
             .id(memoryId)
             .build();
     }
@@ -9549,6 +9570,7 @@ from dev.langchain4j.model.chat import ChatModel
 from jakarta.inject import Singleton
 from java.util import UUID
 from java.util.concurrent import ConcurrentHashMap
+from micronaut.context import BeanProvider
 
 from .MemoryIdAndResponse import MemoryIdAndResponse
 
@@ -9556,7 +9578,7 @@ from .MemoryIdAndResponse import MemoryIdAndResponse
 @Singleton
 class AssistantWithMemory:
 
-    def __init__(self, message_window_chat_memory_builder: MessageWindowChatMemory.Builder,
+    def __init__(self, message_window_chat_memory_builder: BeanProvider[MessageWindowChatMemory.Builder],
                  model: ChatModel):
         self.conversations = ConcurrentHashMap()
         self.message_window_chat_memory_builder = message_window_chat_memory_builder
@@ -9584,7 +9606,7 @@ class AssistantWithMemory:
         return UUID.randomUUID().toString()
 
     def generate_chat_memory(self, memory_id: str):
-        return (self.message_window_chat_memory_builder
+        return (self.message_window_chat_memory_builder.get()
                 .id(memory_id)
                 .build())</code></pre>
 </div>
@@ -9597,13 +9619,14 @@ import dev.langchain4j.data.message.UserMessage
 import dev.langchain4j.memory.ChatMemory
 import dev.langchain4j.memory.chat.MessageWindowChatMemory
 import dev.langchain4j.model.chat.ChatModel
+import jakarta.inject.Provider
 import jakarta.inject.Singleton
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 
 @Singleton
 class AssistantWithMemory(
-    val messageWindowChatMemoryBuilder: MessageWindowChatMemory.Builder,
+    val messageWindowChatMemoryBuilder: Provider&lt;MessageWindowChatMemory.Builder&gt;,
     val model: ChatModel) {
     private val conversations: MutableMap&lt;String, ChatMemory&gt; = ConcurrentHashMap&lt;String, ChatMemory&gt;()
 
@@ -9635,7 +9658,7 @@ class AssistantWithMemory(
     }
 
     private fun generateChatMemory(memoryId: String): ChatMemory {
-        return messageWindowChatMemoryBuilder
+        return messageWindowChatMemoryBuilder.get()
             .id(memoryId)
             .build()
     }
@@ -9652,6 +9675,7 @@ import dev.langchain4j.memory.ChatMemory
 import dev.langchain4j.memory.chat.MessageWindowChatMemory
 import dev.langchain4j.model.chat.ChatModel
 import dev.langchain4j.model.chat.response.ChatResponse
+import jakarta.inject.Provider
 import jakarta.inject.Singleton
 
 import java.util.concurrent.ConcurrentHashMap
@@ -9659,10 +9683,10 @@ import java.util.concurrent.ConcurrentHashMap
 @Singleton
 class AssistantWithMemory {
     private final Map&lt;String, ChatMemory&gt; conversations = new ConcurrentHashMap&lt;&gt;()
-    private final MessageWindowChatMemory.Builder messageWindowChatMemoryBuilder
+    private final Provider&lt;MessageWindowChatMemory.Builder&gt; messageWindowChatMemoryBuilder
     private final ChatModel model
 
-    AssistantWithMemory(MessageWindowChatMemory.Builder messageWindowChatMemoryBuilder,
+    AssistantWithMemory(Provider&lt;MessageWindowChatMemory.Builder&gt; messageWindowChatMemoryBuilder,
                         ChatModel model) {
         this.model = model
         this.messageWindowChatMemoryBuilder = messageWindowChatMemoryBuilder
@@ -9680,7 +9704,7 @@ class AssistantWithMemory {
     }
 
     private ChatMemory generateChatMemory(String memoryId) {
-        messageWindowChatMemoryBuilder
+        messageWindowChatMemoryBuilder.get()
                 .id(memoryId)
                 .build()
     }
@@ -9703,6 +9727,9 @@ class AssistantWithMemory {
     }
 }</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>A <code>MessageWindowChatMemory.Builder</code> keeps the id that is set on it, so the example gets a new builder for each conversation instead of sharing one between requests.</p>
 </div>
 <div class="paragraph">
 <p>You could invoke the previous class as illustrated in the following test:</p>
