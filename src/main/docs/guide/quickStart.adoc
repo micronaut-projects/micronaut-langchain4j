@@ -2,6 +2,9 @@ Add the following annotation processor dependency:
 
 dependency:io.micronaut.langchain4j:micronaut-langchain4j-processor[scope="annotationProcessor"]
 
+[.lang-typescript]
+NOTE: For TypeScript, put `micronaut-langchain4j-processor` on the classpath of the TypeScript compile tool instead, see https://docs.micronaut.io/latest/guide/#tsBuilding[Building an Application].
+
 Then the core module:
 
 dependency:io.micronaut.langchain4j:micronaut-langchain4j-core[]

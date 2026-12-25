@@ -12,6 +12,12 @@ NOTE: In Python an AI service is an abstract class (`abc.ABC`) whose methods are
 [.lang-python]
 NOTE: LangChain4j builds the service implementation reflectively from the Java interface generated for the Python class and reads the `@SystemMessage`/`@UserMessage` annotations from it. `@AiService` implies the `@AllowsReflection` hint (`io.micronaut.core.annotation`), so the Python compiler copies the annotations onto the generated interface without any `@AllowsReflection` or `micronaut.introspection.allow-reflection` option.
 
+[.lang-typescript]
+NOTE: In TypeScript an AI service is an abstract class whose methods return `provided()`: Micronaut generates a Java interface for it, which LangChain4j implements.
+
+[.lang-typescript]
+NOTE: A method that returns a value waits for the model. Call it on a thread that may block, for example from a controller method annotated with `@ExecuteOn(TaskExecutors.BLOCKING)`, or return a `Promise` from the AI service, see <<responseStreaming, Response Streaming>>.
+
 You can now inject the `@AiService` definition into any Micronaut component including tests:
 
 .Calling `@AiService` definitions

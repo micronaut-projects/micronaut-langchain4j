@@ -6,7 +6,7 @@ pluginManagement {
 }
 
 plugins {
-    id("io.micronaut.build.shared.settings") version "8.2.4"
+    id("io.micronaut.build.shared.settings") version "8.4.0"
 }
 
 dependencyResolutionManagement {
@@ -66,6 +66,7 @@ include("test-suite")
 include("test-suite-kotlin")
 include("test-suite-groovy")
 include("test-suite-python")
+include("test-suite-typescript")
 include("test-suite-graal")
 include("test-suite-mcp")
 include("test-suite-utils")
@@ -76,6 +77,8 @@ val micronautVersion = providers.gradleProperty("micronautVersion")
 configure<io.micronaut.build.MicronautBuildSettingsExtension> {
     useStandardizedProjectNames.set(true)
     importMicronautCatalog()
+    // until Micronaut Core 5.4.0 is released
+    requiresDevelopmentVersion("micronaut-core", "claude/typescript-spike-tsc-api")
     importMicronautCatalog("micronaut-reactor")
     importMicronautCatalog("micronaut-json-schema")
     importMicronautCatalog("micronaut-sourcegen")

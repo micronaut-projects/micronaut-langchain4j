@@ -21,8 +21,13 @@ The methods of an <<aiService, AI Service>> can return asynchronous and reactive
 
 snippet::example.micronaut.aiservice.reactive.AsyncFriend[source="main"]
 
+[.lang-java.lang-kotlin.lang-groovy.lang-python]
 <1> A `CompletableFuture` (or `CompletionStage`) completes with the response of the chat model.
 <2> A Reactive Streams `Publisher<String>` emits the partial responses of the streaming chat model.
+
+[.lang-typescript]
+<1> A `Promise` resolves to the response of the chat model.
+<2> An `AsyncIterable<string>` yields the partial responses of the streaming chat model, for example to `for await`.
 
 The following return types are supported:
 
@@ -34,6 +39,9 @@ The following return types are supported:
 |`Mono<T>` (Reactor), `CompletableFuture<T>`, `CompletionStage<T>` |Chat model |Requires a chat model with a non-blocking implementation (`doChatAsync`)
 |`java.util.concurrent.Flow.Publisher<String>` or `Flow.Publisher<AiServiceStreamingEvent>` |Streaming chat model |Requires a streaming chat model with a non-blocking implementation
 |===
+
+[.lang-typescript]
+NOTE: In TypeScript, a `Promise<T>` is a `CompletionStage<T>` and an `AsyncIterable<string>` is a `Publisher<String>` of the table.
 
 The AI service uses the chat model, the streaming chat model or both, depending on the return types of its methods.
 
