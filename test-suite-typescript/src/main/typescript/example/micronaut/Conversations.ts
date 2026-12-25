@@ -1,5 +1,6 @@
 import { ChatMemory } from "java:dev.langchain4j.memory";
 import { MessageWindowChatMemory } from "java:dev.langchain4j.memory.chat";
+import { BeanProvider } from "java:io.micronaut.context";
 import { OneObject } from "java:io.micronaut.context.typescript";
 import { Singleton } from "java:jakarta.inject";
 
@@ -10,12 +11,12 @@ export class Conversations {
 
     private readonly memories = new Map<string, ChatMemory>();
 
-    constructor(private readonly messageWindowChatMemoryBuilder: MessageWindowChatMemory.Builder) {
+    constructor(private readonly messageWindowChatMemoryBuilder: BeanProvider<MessageWindowChatMemory.Builder>) {
     }
 
     start(): string {
         const memoryId = crypto.randomUUID();
-        this.memories.set(memoryId, this.messageWindowChatMemoryBuilder
+        this.memories.set(memoryId, this.messageWindowChatMemoryBuilder.get()
             .id(memoryId)
             .build());
         return memoryId;
