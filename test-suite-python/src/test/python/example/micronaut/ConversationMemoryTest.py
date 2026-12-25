@@ -35,7 +35,7 @@ class BuilderProvider:
 
 
 # The Python runtime of the tests does not allow new threads, so unlike the Java, Kotlin and Groovy suites this
-# test checks that the conversations do not share a builder instead of starting them concurrently.
+# test does not start conversations concurrently.
 @Property(name="spec.name", value="ConversationMemoryTest")
 @Property(name="langchain4j.ollama.enabled", value="false")
 @MicronautTest(startApplication=False)
