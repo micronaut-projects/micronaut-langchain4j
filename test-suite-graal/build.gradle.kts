@@ -2,9 +2,7 @@ plugins {
     `java-library`
     id("org.graalvm.buildtools.native")
 }
-repositories {
-    mavenCentral()
-}
+
 dependencies {
     testAnnotationProcessor(mn.micronaut.inject.java)
     testAnnotationProcessor(mn.micronaut.graal)

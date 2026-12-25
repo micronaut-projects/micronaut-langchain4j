@@ -1,9 +1,7 @@
 plugins {
     `java-library`
 }
-repositories {
-    mavenCentral()
-}
+
 dependencies {
     annotationProcessor(mn.micronaut.inject.java)
     annotationProcessor(projects.micronautLangchain4jProcessor)

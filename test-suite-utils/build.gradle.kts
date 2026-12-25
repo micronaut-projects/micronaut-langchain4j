@@ -2,9 +2,7 @@ plugins {
     id ("io.micronaut.build.internal.java-base")
     `java-library`
 }
-repositories {
-    mavenCentral()
-}
+
 dependencies {
     api(mn.jspecify)
     implementation(mnTest.micronaut.test.junit5)
