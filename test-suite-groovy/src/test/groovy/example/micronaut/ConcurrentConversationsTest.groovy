@@ -1,6 +1,7 @@
 package example.micronaut
 
 import dev.langchain4j.data.message.AiMessage
+import dev.langchain4j.memory.chat.MessageWindowChatMemory
 import dev.langchain4j.model.chat.ChatModel
 import dev.langchain4j.model.chat.request.ChatRequest
 import dev.langchain4j.model.chat.response.ChatResponse
@@ -8,6 +9,7 @@ import io.micronaut.context.annotation.Primary
 import io.micronaut.context.annotation.Property
 import io.micronaut.context.annotation.Requires
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import jakarta.inject.Provider
 import jakarta.inject.Singleton
 import org.junit.jupiter.api.Test
 
@@ -23,6 +25,19 @@ class ConcurrentConversationsTest {
         List<String> messages = (0..<5000).collect { "message $it".toString() }
         List<String> responses = messages.parallelStream().map { assistant.chat(it).response }.toList()
         assertEquals(messages, responses)
+    }
+
+    @Test
+    void eachConversationGetsANewBuilder(ChatModel model) {
+        int builders = 0
+        Provider<MessageWindowChatMemory.Builder> provider = {
+            builders++
+            MessageWindowChatMemory.builder().maxMessages(10)
+        }
+        AssistantWithMemory assistant = new AssistantWithMemory(provider, model)
+        assistant.chat("one")
+        assistant.chat("two")
+        assertEquals(2, builders)
     }
 
     /**
