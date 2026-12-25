@@ -2,6 +2,7 @@ package example.micronaut
 
 import dev.langchain4j.data.message.AiMessage
 import dev.langchain4j.data.message.UserMessage
+import dev.langchain4j.memory.chat.MessageWindowChatMemory
 import dev.langchain4j.model.chat.ChatModel
 import dev.langchain4j.model.chat.request.ChatRequest
 import dev.langchain4j.model.chat.response.ChatResponse
@@ -23,6 +24,18 @@ class ConcurrentConversationsTest {
         val messages = (0 until 5000).map { "message $it" }
         val responses = messages.parallelStream().map { assistant.chat(it).response }.toList()
         assertEquals(messages, responses)
+    }
+
+    @Test
+    fun eachConversationGetsANewBuilder(model: ChatModel) {
+        var builders = 0
+        val assistant = AssistantWithMemory({
+            builders++
+            MessageWindowChatMemory.builder().maxMessages(10)
+        }, model)
+        assistant.chat("one")
+        assistant.chat("two")
+        assertEquals(2, builders)
     }
 }
 

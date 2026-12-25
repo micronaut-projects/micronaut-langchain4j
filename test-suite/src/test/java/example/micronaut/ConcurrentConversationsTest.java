@@ -2,6 +2,7 @@ package example.micronaut;
 
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
@@ -13,6 +14,7 @@ import jakarta.inject.Singleton;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -31,6 +33,18 @@ class ConcurrentConversationsTest {
         List<String> messages = IntStream.range(0, 5000).mapToObj(i -> "message " + i).toList();
         List<String> responses = messages.parallelStream().map(message -> assistant.chat(message).response()).toList();
         assertEquals(messages, responses);
+    }
+
+    @Test
+    void eachConversationGetsANewBuilder(ChatModel model) {
+        AtomicInteger builders = new AtomicInteger();
+        AssistantWithMemory assistant = new AssistantWithMemory(() -> {
+            builders.incrementAndGet();
+            return MessageWindowChatMemory.builder().maxMessages(10);
+        }, model);
+        assistant.chat("one");
+        assistant.chat("two");
+        assertEquals(2, builders.get());
     }
 
     /**
