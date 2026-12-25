@@ -4,6 +4,7 @@ from dev.langchain4j.model.chat import ChatModel
 from jakarta.inject import Singleton
 from java.util import UUID
 from java.util.concurrent import ConcurrentHashMap
+from micronaut.context import BeanProvider
 
 from .MemoryIdAndResponse import MemoryIdAndResponse
 
@@ -11,7 +12,7 @@ from .MemoryIdAndResponse import MemoryIdAndResponse
 @Singleton
 class AssistantWithMemory:
 
-    def __init__(self, message_window_chat_memory_builder: MessageWindowChatMemory.Builder,
+    def __init__(self, message_window_chat_memory_builder: BeanProvider[MessageWindowChatMemory.Builder],
                  model: ChatModel):
         self.conversations = ConcurrentHashMap()
         self.message_window_chat_memory_builder = message_window_chat_memory_builder
@@ -39,6 +40,6 @@ class AssistantWithMemory:
         return UUID.randomUUID().toString()
 
     def generate_chat_memory(self, memory_id: str):
-        return (self.message_window_chat_memory_builder
+        return (self.message_window_chat_memory_builder.get()
                 .id(memory_id)
                 .build())
