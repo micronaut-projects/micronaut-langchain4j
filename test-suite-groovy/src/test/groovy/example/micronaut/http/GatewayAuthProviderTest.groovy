@@ -1,0 +1,34 @@
+package example.micronaut.http
+
+import io.micronaut.context.annotation.Property
+import io.micronaut.langchain4j.http.client.ModelAuthRequest
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Test
+
+import static org.junit.jupiter.api.Assertions.assertEquals
+import static org.junit.jupiter.api.Assertions.assertNull
+import static org.junit.jupiter.api.Assertions.assertThrows
+
+@Property(name = "ai-gateway.host", value = "gateway.example.com")
+@Property(name = "langchain4j.ollama.enabled", value = "false")
+@MicronautTest(startApplication = false)
+class GatewayAuthProviderTest {
+
+    @Test
+    @Property(name = "ai-gateway.token", value = "test-token")
+    void authorizesTheRequestsOfTheGateway(GatewayAuthProvider provider) {
+        assertEquals("Bearer test-token", provider.authorization(request("https://gateway.example.com/v1/chat")))
+        assertNull(provider.authorization(request("https://example.com/v1/chat")))
+    }
+
+    @Test
+    @Property(name = "ai-gateway.token", value = "")
+    void requiresATokenForTheGateway(GatewayAuthProvider provider) {
+        ModelAuthRequest request = request("https://gateway.example.com/v1/chat")
+        assertThrows(IllegalStateException) { provider.authorization(request) }
+    }
+
+    private static ModelAuthRequest request(String uri) {
+        new ModelAuthRequest("POST", URI.create(uri), [:])
+    }
+}

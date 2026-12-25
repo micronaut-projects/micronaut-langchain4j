@@ -85,6 +85,8 @@ The following example shows how to use the `ChatMemory`:
 
 snippet::example.micronaut.AssistantWithMemory[source=main]
 
+A `MessageWindowChatMemory.Builder` keeps the id that is set on it, so the example gets a new builder for each conversation instead of sharing one between requests.
+
 You could invoke the previous class as illustrated in the following test:
 
 snippet::example.micronaut.AssistantWithMemoryTest[tags=test]
