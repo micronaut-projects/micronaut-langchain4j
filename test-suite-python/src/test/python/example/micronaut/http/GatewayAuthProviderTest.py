@@ -22,6 +22,7 @@ class GatewayAuthProviderTest:
     @Property(name="ai-gateway.token", value="test-token")
     def authorizes_the_requests_of_the_gateway(self):
         assert self.provider.authorization(self._request("https://gateway.example.com/v1/chat")) == "Bearer test-token"
+        assert self.provider.authorization(self._request("https://GATEWAY.example.com/v1/chat")) == "Bearer test-token"
         assert self.provider.authorization(self._request("https://example.com/v1/chat")) is None
 
     @Test

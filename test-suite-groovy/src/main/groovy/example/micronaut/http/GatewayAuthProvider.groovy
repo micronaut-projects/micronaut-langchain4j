@@ -21,7 +21,7 @@ class GatewayAuthProvider implements ModelAuthProvider {
 
     @Override
     String authorization(ModelAuthRequest request) {
-        if (gatewayHost != request.uri().host) {
+        if (!gatewayHost.equalsIgnoreCase(request.uri().host)) {
             return null // <2>
         }
         "Bearer ${currentToken()}" // <3>

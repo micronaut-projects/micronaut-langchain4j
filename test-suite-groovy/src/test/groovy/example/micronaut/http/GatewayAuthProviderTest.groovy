@@ -18,6 +18,7 @@ class GatewayAuthProviderTest {
     @Property(name = "ai-gateway.token", value = "test-token")
     void authorizesTheRequestsOfTheGateway(GatewayAuthProvider provider) {
         assertEquals("Bearer test-token", provider.authorization(request("https://gateway.example.com/v1/chat")))
+        assertEquals("Bearer test-token", provider.authorization(request("https://GATEWAY.example.com/v1/chat")))
         assertNull(provider.authorization(request("https://example.com/v1/chat")))
     }
 

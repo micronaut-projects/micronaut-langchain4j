@@ -22,7 +22,7 @@ public class GatewayAuthProvider implements ModelAuthProvider {
 
     @Override
     public @Nullable String authorization(ModelAuthRequest request) {
-        if (!gatewayHost.equals(request.uri().getHost())) {
+        if (!gatewayHost.equalsIgnoreCase(request.uri().getHost())) {
             return null; // <2>
         }
         return "Bearer " + currentToken(); // <3>
