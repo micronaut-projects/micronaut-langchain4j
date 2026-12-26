@@ -19,6 +19,7 @@ class GatewayAuthProviderTest {
     void authorizesTheRequestsOfTheGateway(GatewayAuthProvider provider) {
         assertEquals("Bearer test-token", provider.authorization(request("https://gateway.example.com/v1/chat")))
         assertEquals("Bearer test-token", provider.authorization(request("https://GATEWAY.example.com/v1/chat")))
+        assertEquals("Bearer test-token", provider.authorization(request("https://gateway.example.com:443/v1/chat")))
         assertNull(provider.authorization(request("https://example.com/v1/chat")))
         assertNull(provider.authorization(request("http://gateway.example.com/v1/chat")))
         assertNull(provider.authorization(request("https://gateway.example.com:8443/v1/chat")))

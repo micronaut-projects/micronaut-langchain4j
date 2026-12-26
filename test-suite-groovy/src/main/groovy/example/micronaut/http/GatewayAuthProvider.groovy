@@ -11,21 +11,30 @@ import jakarta.inject.Singleton
 @Requires(property = "ai-gateway.host") // <1>
 class GatewayAuthProvider implements ModelAuthProvider {
 
-    private final String gatewayHost
+    private final URI gateway
     private final Environment environment
 
     GatewayAuthProvider(@Value('${ai-gateway.host}') String gatewayHost, Environment environment) {
-        this.gatewayHost = gatewayHost
+        this.gateway = URI.create("https://" + gatewayHost)
         this.environment = environment
     }
 
     @Override
     String authorization(ModelAuthRequest request) {
-        URI uri = request.uri()
-        if (!"https".equalsIgnoreCase(uri.scheme) || !gatewayHost.equalsIgnoreCase(uri.authority)) {
+        if (!isGateway(request.uri())) {
             return null // <2>
         }
         "Bearer ${currentToken()}" // <3>
+    }
+
+    private boolean isGateway(URI uri) {
+        "https".equalsIgnoreCase(uri.scheme) &&
+            gateway.host.equalsIgnoreCase(uri.host) &&
+            port(gateway) == port(uri)
+    }
+
+    private static int port(URI uri) {
+        uri.port == -1 ? 443 : uri.port
     }
 
     private String currentToken() {

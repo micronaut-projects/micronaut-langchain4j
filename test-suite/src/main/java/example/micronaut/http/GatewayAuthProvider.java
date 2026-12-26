@@ -14,21 +14,30 @@ import java.net.URI;
 @Requires(property = "ai-gateway.host") // <1>
 public class GatewayAuthProvider implements ModelAuthProvider {
 
-    private final String gatewayHost;
+    private final URI gateway;
     private final Environment environment;
 
     public GatewayAuthProvider(@Value("${ai-gateway.host}") String gatewayHost, Environment environment) {
-        this.gatewayHost = gatewayHost;
+        this.gateway = URI.create("https://" + gatewayHost);
         this.environment = environment;
     }
 
     @Override
     public @Nullable String authorization(ModelAuthRequest request) {
-        URI uri = request.uri();
-        if (!"https".equalsIgnoreCase(uri.getScheme()) || !gatewayHost.equalsIgnoreCase(uri.getAuthority())) {
+        if (!isGateway(request.uri())) {
             return null; // <2>
         }
         return "Bearer " + currentToken(); // <3>
+    }
+
+    private boolean isGateway(URI uri) {
+        return "https".equalsIgnoreCase(uri.getScheme())
+            && gateway.getHost().equalsIgnoreCase(uri.getHost())
+            && port(gateway) == port(uri);
+    }
+
+    private static int port(URI uri) {
+        return uri.getPort() == -1 ? 443 : uri.getPort();
     }
 
     private String currentToken() {

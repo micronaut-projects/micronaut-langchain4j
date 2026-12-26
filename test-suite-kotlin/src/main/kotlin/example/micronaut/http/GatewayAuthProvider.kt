@@ -6,21 +6,30 @@ import io.micronaut.context.env.Environment
 import io.micronaut.langchain4j.http.client.ModelAuthProvider
 import io.micronaut.langchain4j.http.client.ModelAuthRequest
 import jakarta.inject.Singleton
+import java.net.URI
 
 @Singleton
 @Requires(property = "ai-gateway.host") // <1>
 class GatewayAuthProvider(
-    @Value("\${ai-gateway.host}") private val gatewayHost: String,
+    @Value("\${ai-gateway.host}") gatewayHost: String,
     private val environment: Environment
 ) : ModelAuthProvider {
 
+    private val gateway = URI.create("https://$gatewayHost")
+
     override fun authorization(request: ModelAuthRequest): String? {
-        val uri = request.uri()
-        if (!"https".equals(uri.scheme, ignoreCase = true) || !gatewayHost.equals(uri.authority, ignoreCase = true)) {
+        if (!isGateway(request.uri())) {
             return null // <2>
         }
         return "Bearer ${currentToken()}" // <3>
     }
+
+    private fun isGateway(uri: URI): Boolean =
+        "https".equals(uri.scheme, ignoreCase = true) &&
+            gateway.host.equals(uri.host, ignoreCase = true) &&
+            port(gateway) == port(uri)
+
+    private fun port(uri: URI): Int = if (uri.port == -1) 443 else uri.port
 
     private fun currentToken(): String =
         // for example a short-lived token of a secret manager, refreshed when it expires
