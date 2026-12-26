@@ -18,7 +18,7 @@ The constants of the enum can be described with LangChain4j's `@Description`:
 
 snippet::example.micronaut.decision.Team[source=main]
 
-<1> The description helps the model choose.
+<1> The description helps the model choose. A constant without a description is presented to the model by its name only.
 
 [.multi-language-text.lang-scala]
 --
