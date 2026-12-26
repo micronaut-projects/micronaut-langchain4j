@@ -8,6 +8,8 @@ import io.micronaut.langchain4j.http.client.ModelAuthRequest;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
 
+import java.net.URI;
+
 @Singleton
 @Requires(property = "ai-gateway.host") // <1>
 public class GatewayAuthProvider implements ModelAuthProvider {
@@ -22,7 +24,8 @@ public class GatewayAuthProvider implements ModelAuthProvider {
 
     @Override
     public @Nullable String authorization(ModelAuthRequest request) {
-        if (!gatewayHost.equalsIgnoreCase(request.uri().getHost())) {
+        URI uri = request.uri();
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || !gatewayHost.equalsIgnoreCase(uri.getHost())) {
             return null; // <2>
         }
         return "Bearer " + currentToken(); // <3>

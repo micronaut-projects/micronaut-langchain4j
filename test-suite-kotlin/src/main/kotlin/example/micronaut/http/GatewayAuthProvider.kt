@@ -15,7 +15,8 @@ class GatewayAuthProvider(
 ) : ModelAuthProvider {
 
     override fun authorization(request: ModelAuthRequest): String? {
-        if (!gatewayHost.equals(request.uri().host, ignoreCase = true)) {
+        val uri = request.uri()
+        if (!"https".equals(uri.scheme, ignoreCase = true) || !gatewayHost.equals(uri.host, ignoreCase = true)) {
             return null // <2>
         }
         return "Bearer ${currentToken()}" // <3>

@@ -17,8 +17,9 @@ class GatewayAuthProvider(ModelAuthProvider):
         self.environment = environment
 
     def authorization(self, request: ModelAuthRequest) -> str | None:
-        host = request.uri().getHost()
-        if host is None or self.gateway_host.lower() != host.lower():
+        uri = request.uri()
+        origin = (uri.getScheme() or "").lower(), (uri.getHost() or "").lower()
+        if origin != ("https", self.gateway_host.lower()):
             return None  # <2>
         return "Bearer " + self._current_token()  # <3>
 
