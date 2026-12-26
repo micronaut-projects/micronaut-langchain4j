@@ -6,7 +6,7 @@ pluginManagement {
 }
 
 plugins {
-    id("io.micronaut.build.shared.settings") version "8.2.4"
+    id("io.micronaut.build.shared.settings") version "8.4.0"
 }
 
 dependencyResolutionManagement {
@@ -66,6 +66,7 @@ include("test-suite")
 include("test-suite-kotlin")
 include("test-suite-groovy")
 include("test-suite-python")
+include("test-suite-scala")
 include("test-suite-graal")
 include("test-suite-mcp")
 include("test-suite-utils")

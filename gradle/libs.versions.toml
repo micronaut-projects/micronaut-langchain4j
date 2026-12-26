@@ -17,6 +17,9 @@
 
 [versions]
 micronaut = "5.3.0"
+micronaut-scala = "1.0.0-M4"
+# The compiler plugin of Micronaut Scala is published once per Scala version, so this must be a version it supports
+scala = "3.9.0"
 micronaut-platform = "5.0.0-RC1"
 micronaut-groovy = "5.1.0"
 micronaut-kotlin = "5.1.0"

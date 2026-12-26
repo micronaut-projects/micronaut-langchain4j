@@ -22,6 +22,11 @@ snippet::example.structured.TalkRecommendation[source="main"]
 [.lang-groovy]
 NOTE: The Groovy compiler does not keep the Groovydoc of the classes, so set the description with the `description` member of `@JsonSchema`.
 
+[.multi-language-text.lang-scala]
+--
+NOTE: In Scala, the description of the type comes from its Scaladoc. Describe the properties of a case class with `@JsonPropertyDescription`. LangChain4j parses the answer of the model with Jackson, which cannot construct a case class, so annotate the case class with `@Serdeable` and add the `micronaut-langchain4j-serde` module (see <<serde, Micronaut Serialization>>).
+--
+
 [.lang-python]
 NOTE: The class is declared `@Introspected` so that LangChain4j, which parses the answer of the model with Jackson, can construct it. In Python, do not name the `@JsonSchema` types in the `micronaut.introspection.allow-reflection` compiler option (the schema would be generated twice, failing the compilation): the integration does not need the annotation at runtime.
 
