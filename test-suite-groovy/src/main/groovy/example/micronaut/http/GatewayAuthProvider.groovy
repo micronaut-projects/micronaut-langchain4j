@@ -16,6 +16,9 @@ class GatewayAuthProvider implements ModelAuthProvider {
 
     GatewayAuthProvider(@Value('${ai-gateway.host}') String gatewayHost, Environment environment) {
         this.gateway = URI.create("https://" + gatewayHost)
+        if (gateway.host == null) {
+            throw new IllegalArgumentException("Invalid ai-gateway.host: " + gatewayHost)
+        }
         this.environment = environment
     }
 

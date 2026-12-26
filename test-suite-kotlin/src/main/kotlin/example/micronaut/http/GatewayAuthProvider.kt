@@ -15,7 +15,9 @@ class GatewayAuthProvider(
     private val environment: Environment
 ) : ModelAuthProvider {
 
-    private val gateway = URI.create("https://$gatewayHost")
+    private val gateway = URI.create("https://$gatewayHost").also {
+        requireNotNull(it.host) { "Invalid ai-gateway.host: $gatewayHost" }
+    }
 
     override fun authorization(request: ModelAuthRequest): String? {
         if (!isGateway(request.uri())) {

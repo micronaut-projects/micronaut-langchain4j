@@ -1,6 +1,7 @@
 package example.micronaut.http
 
 import io.micronaut.context.annotation.Property
+import io.micronaut.context.env.Environment
 import io.micronaut.langchain4j.http.client.ModelAuthRequest
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -30,6 +31,11 @@ class GatewayAuthProviderTest {
     fun requiresATokenForTheGateway(provider: GatewayAuthProvider) {
         val request = request("https://gateway.example.com/v1/chat")
         assertThrows(IllegalStateException::class.java) { provider.authorization(request) }
+    }
+
+    @Test
+    fun rejectsAnInvalidGatewayHost(environment: Environment) {
+        assertThrows(IllegalArgumentException::class.java) { GatewayAuthProvider("ai_gateway", environment) }
     }
 
     private fun request(uri: String) = ModelAuthRequest("POST", URI.create(uri), mapOf())

@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from java.lang import IllegalStateException, String
+from java.lang import IllegalArgumentException, IllegalStateException, String
 from java.net import URI
 from micronaut.langchain4j.http.client import ModelAuthProvider, ModelAuthRequest
 from jakarta.inject import Singleton
@@ -15,6 +15,8 @@ class GatewayAuthProvider(ModelAuthProvider):
     def __init__(self, gateway_host: Annotated[str, Value("${ai-gateway.host}")],
                  environment: Environment):
         self.gateway = URI.create("https://" + gateway_host)
+        if self.gateway.getHost() is None:
+            raise IllegalArgumentException("Invalid ai-gateway.host: " + gateway_host)
         self.environment = environment
 
     def authorization(self, request: ModelAuthRequest) -> str | None:
