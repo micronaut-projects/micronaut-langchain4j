@@ -40,6 +40,14 @@ class GatewayAuthProviderTest:
         raise AssertionError("a request without a token was authorized")
 
     @Test
+    @Property(name="ai-gateway.token", value="test-token")
+    def authorizes_the_requests_to_the_port_of_the_gateway(self):
+        provider = GatewayAuthProvider("gateway.example.com:8443", self.environment)
+        assert provider.authorization(self._request("https://gateway.example.com:8443/v1/chat")) == "Bearer test-token"
+        assert provider.authorization(self._request("https://gateway.example.com/v1/chat")) is None
+        assert provider.authorization(self._request("https://gateway.example.com:443/v1/chat")) is None
+
+    @Test
     def rejects_an_invalid_gateway_host(self):
         try:
             GatewayAuthProvider("ai_gateway", self.environment)

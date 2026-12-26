@@ -37,6 +37,15 @@ class GatewayAuthProviderTest {
     }
 
     @Test
+    @Property(name = "ai-gateway.token", value = "test-token")
+    void authorizesTheRequestsToThePortOfTheGateway(Environment environment) {
+        GatewayAuthProvider provider = new GatewayAuthProvider("gateway.example.com:8443", environment);
+        assertEquals("Bearer test-token", provider.authorization(request("https://gateway.example.com:8443/v1/chat")));
+        assertNull(provider.authorization(request("https://gateway.example.com/v1/chat")));
+        assertNull(provider.authorization(request("https://gateway.example.com:443/v1/chat")));
+    }
+
+    @Test
     void rejectsAnInvalidGatewayHost(Environment environment) {
         assertThrows(IllegalArgumentException.class, () -> new GatewayAuthProvider("ai_gateway", environment));
     }
