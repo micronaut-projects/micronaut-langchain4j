@@ -18,7 +18,7 @@ trait LoopingPlannerAgent:
   @LoopAgent(
     subAgents = Array(classOf[LoopingPlannerAgent.TranslatorAgent]),
     outputKey = "text",
-    maxIterations = 3
+    maxIterations = 4
   )
   def translatesInLoop(@V("text") text: String): String
 
@@ -42,5 +42,6 @@ object LoopingPlannerAgent:
 
     override def onCreated(event: BeanCreatedEvent[LoopAgentService[?]]): LoopAgentService[?] =
       val builder = event.getBean
+      // Before the limit of iterations is reached
       builder.exitCondition((scope, index) => index == 3)
       builder

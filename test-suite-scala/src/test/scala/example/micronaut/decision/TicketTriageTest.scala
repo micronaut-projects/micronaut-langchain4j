@@ -35,6 +35,7 @@ class FirstOptionDecisionModel extends DecisionModel:
       question match
         case choice: ChoiceQuestion =>
           val options = choice.options().keySet()
+          assertEquals(Team.values.map(_.name).toSet, options.asScala.toSet)
           val first = options.iterator().next()
           val answer = ChoiceAnswer.builder().value(first).options(options)
           options.forEach(option => answer.probability(option, if option == first then 0.9 else 0.1))

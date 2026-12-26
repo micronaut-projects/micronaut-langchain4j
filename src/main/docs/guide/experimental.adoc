@@ -20,6 +20,11 @@ snippet::example.micronaut.decision.Team[source=main]
 
 <1> The description helps the model choose.
 
+[.multi-language-text.lang-scala]
+--
+NOTE: LangChain4j does not see `@Description` on the cases of a Scala enum, because Scala keeps their annotations in the companion object. Give the cases self-explanatory names, describe them in the question of `@Decide`, or write the enum in Java.
+--
+
 [.lang-python]
 NOTE: A Python `Enum` compiles to a Java enum whose constants have no `@Description`: give them self-explanatory names.
 

@@ -13,4 +13,5 @@ class LoopingPlannerAgentTest:
   @Test
   def testDeclarativeLoop(agent: LoopingPlannerAgent, model: AgenticTestChatModel): Unit =
     assertEquals("agentic test response", agent.translatesInLoop("music and cooking"))
+    // The listener stops the loop: without it, there are 4 calls
     assertEquals(3, model.calls.get())

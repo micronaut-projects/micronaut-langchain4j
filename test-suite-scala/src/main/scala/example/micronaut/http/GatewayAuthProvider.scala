@@ -15,7 +15,7 @@ class GatewayAuthProvider(
 
   @Nullable
   override def authorization(request: ModelAuthRequest): String =
-    if request.uri().getHost == gatewayHost then
+    if gatewayHost.equalsIgnoreCase(request.uri().getHost) then
       s"Bearer $currentToken" // <3>
     else
       null // <2>
