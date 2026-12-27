@@ -2,9 +2,7 @@ plugins {
     `java-library`
     id("io.micronaut.build.internal.python")
 }
-repositories {
-    mavenCentral()
-}
+
 dependencies {
     // The main Python sources (the `source="main"` snippets) are compiled by the Python compiler
     // (micronaut-inject-python), which takes the compile classpath as its annotation processor path: the
