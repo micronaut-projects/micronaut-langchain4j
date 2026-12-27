@@ -1,5 +1,9 @@
 pluginManagement {
     repositories {
+        maven {
+            name = providers.gradleProperty("mavenCentralMirrorName").get()
+            url = uri(providers.gradleProperty("mavenCentralMirrorUrl").get())
+        }
         gradlePluginPortal()
         mavenCentral()
     }
@@ -7,12 +11,6 @@ pluginManagement {
 
 plugins {
     id("io.micronaut.build.shared.settings") version "8.4.0"
-}
-
-dependencyResolutionManagement {
-    repositories {
-        mavenCentral()
-    }
 }
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")

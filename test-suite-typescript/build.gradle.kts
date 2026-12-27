@@ -3,10 +3,6 @@ plugins {
     id("io.micronaut.build.internal.typescript")
 }
 
-repositories {
-    mavenCentral()
-}
-
 dependencies {
     // The annotation processors go on the classpath of the TypeScript compile tool
     typescriptCompiler(projects.micronautLangchain4jProcessor)
