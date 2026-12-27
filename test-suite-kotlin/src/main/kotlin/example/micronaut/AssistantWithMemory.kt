@@ -4,13 +4,14 @@ import dev.langchain4j.data.message.UserMessage
 import dev.langchain4j.memory.ChatMemory
 import dev.langchain4j.memory.chat.MessageWindowChatMemory
 import dev.langchain4j.model.chat.ChatModel
+import jakarta.inject.Provider
 import jakarta.inject.Singleton
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 
 @Singleton
 class AssistantWithMemory(
-    val messageWindowChatMemoryBuilder: MessageWindowChatMemory.Builder,
+    val messageWindowChatMemoryBuilder: Provider<MessageWindowChatMemory.Builder>,
     val model: ChatModel) {
     private val conversations: MutableMap<String, ChatMemory> = ConcurrentHashMap<String, ChatMemory>()
 
@@ -42,7 +43,7 @@ class AssistantWithMemory(
     }
 
     private fun generateChatMemory(memoryId: String): ChatMemory {
-        return messageWindowChatMemoryBuilder
+        return messageWindowChatMemoryBuilder.get()
             .id(memoryId)
             .build()
     }

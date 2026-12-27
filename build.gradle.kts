@@ -4,10 +4,6 @@ plugins {
     id("io.micronaut.build.internal.parent")
 }
 
-repositories {
-    mavenCentral()
-}
-
 micronautBuild {
     javaVersion = 25
 }

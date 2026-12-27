@@ -2,6 +2,7 @@ package example.micronaut.http
 
 import io.micronaut.context.annotation.Requires
 import io.micronaut.context.annotation.Value
+import io.micronaut.context.env.Environment
 import io.micronaut.langchain4j.http.client.ModelAuthProvider
 import io.micronaut.langchain4j.http.client.ModelAuthRequest
 import jakarta.inject.Singleton
@@ -11,9 +12,11 @@ import jakarta.inject.Singleton
 class GatewayAuthProvider implements ModelAuthProvider {
 
     private final String gatewayHost
+    private final Environment environment
 
-    GatewayAuthProvider(@Value('${ai-gateway.host}') String gatewayHost) {
+    GatewayAuthProvider(@Value('${ai-gateway.host}') String gatewayHost, Environment environment) {
         this.gatewayHost = gatewayHost
+        this.environment = environment
     }
 
     @Override
@@ -24,8 +27,10 @@ class GatewayAuthProvider implements ModelAuthProvider {
         "Bearer ${currentToken()}" // <3>
     }
 
-    private static String currentToken() {
+    private String currentToken() {
         // for example a short-lived token of a secret manager, refreshed when it expires
-        System.getenv().getOrDefault("AI_GATEWAY_TOKEN", "")
+        environment.getProperty("ai-gateway.token", String)
+            .filter { token -> !token.isBlank() }
+            .orElseThrow { new IllegalStateException("Set ai-gateway.token, for example with AI_GATEWAY_TOKEN") }
     }
 }

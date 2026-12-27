@@ -2,10 +2,6 @@ plugins {
     id("io.micronaut.build.internal.scala")
 }
 
-repositories {
-    mavenCentral()
-}
-
 // The examples of the guide, in Scala. The Scala plugin adds the compiler plugin, the Scala library and
 // micronaut-runtime-scala, in the versions of the catalog.
 dependencies {

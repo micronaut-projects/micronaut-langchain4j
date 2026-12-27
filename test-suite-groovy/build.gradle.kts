@@ -2,9 +2,7 @@ plugins {
     `java-library`
     groovy
 }
-repositories {
-    mavenCentral()
-}
+
 dependencies {
     compileOnly(mn.micronaut.inject.groovy)
     implementation(mnGroovy.micronaut.runtime.groovy)
