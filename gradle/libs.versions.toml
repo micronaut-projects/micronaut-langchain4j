@@ -61,7 +61,7 @@ managed-langchain4j-community = "1.22.0-beta32"
 testcontainers-redis = "3.0.1"
 astra-db-client = "1.2.7"
 errorprone-gradle-plugin = "4.4.0"
-error-prone-core = "2.48.0"
+error-prone-core = "2.54.0"
 nullaway = "0.13.8"
 
 [libraries]
