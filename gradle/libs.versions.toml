@@ -44,7 +44,7 @@ commons-compress = "1.28.0"
 commons-lang3 = "3.21.0"
 gson = "2.15.0"
 grpc-netty-shaded = "1.85.1"
-jinjava = "2.8.4"
+jinjava = "2.8.5"
 tools-jackson-core = "3.2.4"
 # Transitive dependencies of third-party clients upgraded to fix known vulnerabilities
 apache-httpclient5 = "5.6.5"
