@@ -62,7 +62,7 @@ testcontainers-redis = "3.0.1"
 astra-db-client = "1.2.7"
 errorprone-gradle-plugin = "4.4.0"
 error-prone-core = "2.48.0"
-nullaway = "0.13.8"
+nullaway = "0.14.4"
 
 [libraries]
 # TODO Remove when non vulnerable versions exist
