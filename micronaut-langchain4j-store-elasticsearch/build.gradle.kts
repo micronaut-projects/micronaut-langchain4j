@@ -7,6 +7,10 @@ dependencies {
     // TODO: remove when non-vulnerable version released
     // apply tools.jackson.core:jackson-core directly because versions prior to 3.1.1 are vulnerable to GHSA-2m67-wjpj-xhg9
     implementation(libs.tools.jackson.core)
+    // TODO: remove when elasticsearch-java and elasticsearch-rest5-client bring parsson 1.1.8 or later
+    // apply org.eclipse.parsson:parsson directly because versions prior to 1.1.8 are vulnerable to GHSA-q86x-4w7f-8hrm,
+    // and Maven ignores the constraints of a dependency
+    implementation(libs.parsson)
     constraints {
         // TODO: remove when micronaut-elasticsearch or elasticsearch-rest5-client bring non-vulnerable versions
         implementation(libs.apache.httpclient5) {
