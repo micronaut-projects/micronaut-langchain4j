@@ -28,11 +28,12 @@ import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 
 /**
@@ -43,7 +44,6 @@ public class ToolRegistry implements ExecutableMethodProcessor<Tool> {
     private static final Logger LOG = LoggerFactory.getLogger(ToolRegistry.class);
 
     private final Map<BeanDefinition<?>, List<ExecutableMethod<?, ?>>> beansWithTools = new LinkedHashMap<>();
-    private final Set<BeanDefinition<?>> compensationsReported = ConcurrentHashMap.newKeySet();
     private final BeanContext beanContext;
 
     public ToolRegistry(BeanContext beanContext) {
@@ -107,31 +107,42 @@ public class ToolRegistry implements ExecutableMethodProcessor<Tool> {
     }
 
     private List<AiServiceTool> aiServiceTools(Predicate<BeanDefinition<?>> filter) {
-        List<AiServiceTool> tools = new ArrayList<>();
-        this.beansWithTools.forEach((definition, methods) -> {
-            if (filter.test(definition)) {
-                reportUnsupportedCompensations(definition);
-                Object bean = beanContext.getBean(definition);
-                for (ExecutableMethod<?, ?> method : methods) {
-                    tools.add(ExecutableMethodToolExecutor.toAiServiceTool(bean, method));
-                }
+        List<BeanDefinition<?>> definitions = this.beansWithTools.keySet().stream().filter(filter).toList();
+        Map<String, Compensation> compensations = new HashMap<>();
+        for (BeanDefinition<?> definition : definitions) {
+            for (ExecutableMethod<?, ?> method : compensatingMethods(definition)) {
+                method.stringValue(CompensateFor.class)
+                    .ifPresent(tool -> compensations.put(tool, new Compensation(definition, method)));
             }
-        });
+        }
+        List<AiServiceTool> tools = new ArrayList<>();
+        for (BeanDefinition<?> definition : definitions) {
+            Object bean = beanContext.getBean(definition);
+            for (ExecutableMethod<?, ?> method : beansWithTools.getOrDefault(definition, List.of())) {
+                AiServiceTool.Builder tool = ExecutableMethodToolExecutor.toolBuilder(bean, method)
+                    .toolInputGuardrails(ToolGuardrails.input(beanContext, definition, method))
+                    .toolOutputGuardrails(ToolGuardrails.output(beanContext, definition, method));
+                Compensation compensation = compensations.remove(ExecutableMethodToolExecutor.toolName(method));
+                if (compensation != null) {
+                    addCompensatingAction(tool, compensation, method);
+                }
+                tools.add(tool.build());
+            }
+        }
+        compensations.forEach((tool, compensation) ->
+            LOG.warn("The compensating action @CompensateFor(\"{}\") on {} never runs: the tool does not exist", tool, compensation));
         return tools;
     }
 
-    /**
-     * LangChain4j only registers the {@link CompensateFor} compensating actions of the tool objects it scans, which
-     * these tools replace: the actions never run, so it is reported once for each tool bean.
-     */
-    private void reportUnsupportedCompensations(BeanDefinition<?> definition) {
-        List<ExecutableMethod<?, ?>> compensations = compensatingMethods(definition);
-        if (!compensations.isEmpty() && compensationsReported.add(definition)) {
-            for (ExecutableMethod<?, ?> method : compensations) {
-                LOG.warn("@CompensateFor(\"{}\") on {}.{} is not supported and the compensating action never runs: "
-                        + "LangChain4j only registers compensating actions for the tools it discovers reflectively",
-                    method.stringValue(CompensateFor.class).orElse(""), definition.getBeanType().getName(), method.getMethodName());
-            }
+    private void addCompensatingAction(AiServiceTool.Builder tool, Compensation compensation, ExecutableMethod<?, ?> toolMethod) {
+        ExecutableMethod<?, ?> method = compensation.method();
+        if (ExecutableMethodToolExecutor.acceptsToolExecution(method)
+            || Arrays.equals(method.getArgumentTypes(), toolMethod.getArgumentTypes())) {
+            Object bean = beanContext.getBean(compensation.definition());
+            tool.compensatingAction(ExecutableMethodToolExecutor.compensatingAction(bean, toolMethod, method));
+        } else {
+            LOG.warn("The compensating action @CompensateFor(\"{}\") on {} never runs: it must have the same parameter types as the tool"
+                + " or a single ToolExecution parameter", ExecutableMethodToolExecutor.toolName(toolMethod), compensation);
         }
     }
 
@@ -147,5 +158,18 @@ public class ToolRegistry implements ExecutableMethodProcessor<Tool> {
             }
         }
         return methods;
+    }
+
+    /**
+     * A {@link CompensateFor} method.
+     *
+     * @param definition The definition of the bean declaring the method
+     * @param method     The method
+     */
+    private record Compensation(BeanDefinition<?> definition, ExecutableMethod<?, ?> method) {
+        @Override
+        public String toString() {
+            return definition.getBeanType().getName() + "." + method.getMethodName();
+        }
     }
 }

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.langchain4j.agentic.Agent;
+import dev.langchain4j.agentic.AgenticServices;
 import dev.langchain4j.agentic.agent.AgentBuilder;
 import dev.langchain4j.agentic.internal.AgentUtil;
 import dev.langchain4j.internal.Json;
@@ -74,7 +75,6 @@ class NativeImageMetadataVisitorTest {
         String json = metadata.get("test.Writer");
         assertTrue(json.contains("{\"type\": {\"proxy\": [\"test.Writer\", \"dev.langchain4j.agentic.internal.InternalAgent\", "
             + "\"dev.langchain4j.agentic.internal.AgenticScopeOwner\", \"dev.langchain4j.service.memory.ChatMemoryAccess\", "
-            + "\"dev.langchain4j.agentic.agent.ChatMessagesAccess\", "
             + "\"dev.langchain4j.observability.api.listener.AiServiceResponseReceivedListener\"]}}"), json);
         assertTrue(json.contains("{\"type\": {\"proxy\": [\"test.Writer\", \"dev.langchain4j.agentic.internal.InternalAgent\", "
             + "\"dev.langchain4j.agentic.internal.AgenticScopeOwner\", \"dev.langchain4j.agentic.scope.AgenticScopeAccess\"]}}"), json);
@@ -264,6 +264,15 @@ class NativeImageMetadataVisitorTest {
         // AgentUtil.buildAgent, for workflows
         Object workflow = AgentUtil.buildAgent(SampleAgent.class, (proxy, method, arguments) -> null);
         assertTrue(proxies.contains(proxyOfWriter(workflow.getClass().getInterfaces())), proxies::toString);
+        // DecisionAgentBuilder.build, for decision agents
+        Object decisionAgent = AgenticServices.decisionAgentBuilder(SampleDecisionAgent.class)
+            .decisionModel(request -> null)
+            .build();
+        List<String> decisionInterfaces = new java.util.ArrayList<>(java.util.Arrays.stream(decisionAgent.getClass().getInterfaces())
+            .map(Class::getName)
+            .toList());
+        assertEquals(SampleDecisionAgent.class.getName(), decisionInterfaces.set(0, "test.Writer"));
+        assertTrue(proxies.contains(decisionInterfaces), proxies::toString);
     }
 
     /**
@@ -289,6 +298,12 @@ class NativeImageMetadataVisitorTest {
         assertTrue(interfaces.length > 0, "LangChain4j created a proxy without interfaces");
         assertEquals(SampleAgent.class, interfaces[0], "The agent type is expected to be the first interface of the proxy");
         return Stream.concat(Stream.of("test.Writer"), Arrays.stream(interfaces).skip(1).map(Class::getName)).toList();
+    }
+
+    interface SampleDecisionAgent {
+        @dev.langchain4j.service.decision.Decide("Is it good?")
+        @Agent
+        boolean isGood(@dev.langchain4j.service.V("topic") String topic);
     }
 
     interface SampleAgent {

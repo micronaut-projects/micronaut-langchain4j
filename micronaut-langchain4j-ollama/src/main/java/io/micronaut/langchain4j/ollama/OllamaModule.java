@@ -17,9 +17,13 @@ package io.micronaut.langchain4j.ollama;
 
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
+import dev.langchain4j.model.decision.DecisionModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
+import dev.langchain4j.model.image.ImageModel;
 import dev.langchain4j.model.ollama.OllamaChatModel;
+import dev.langchain4j.model.ollama.OllamaDecisionModel;
 import dev.langchain4j.model.ollama.OllamaEmbeddingModel;
+import dev.langchain4j.model.ollama.OllamaImageModel;
 import dev.langchain4j.model.ollama.OllamaStreamingChatModel;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.langchain4j.annotation.Lang4jConfig;
@@ -42,6 +46,17 @@ import io.micronaut.langchain4j.annotation.Lang4jConfig.Property;
         @Model(
             kind = EmbeddingModel.class,
             impl = OllamaEmbeddingModel.class
+        ),
+        @Model(
+            kind = ImageModel.class,
+            impl = OllamaImageModel.class,
+            configRequired = true
+        ),
+        @Model(
+            kind = DecisionModel.class,
+            impl = OllamaDecisionModel.class,
+            defaultModelName = OllamaModule.DEFAULT_DECISION_MODEL,
+            configRequired = true
         )
     },
     properties = {
@@ -55,4 +70,5 @@ import io.micronaut.langchain4j.annotation.Lang4jConfig.Property;
 )
 @Internal
 final class OllamaModule {
+    static final String DEFAULT_DECISION_MODEL = "nimble";
 }

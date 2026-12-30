@@ -6,6 +6,10 @@ import dev.langchain4j.model.audio.AudioTranscriptionModel;
 import dev.langchain4j.model.audio.AudioTranscriptionRequest;
 import dev.langchain4j.model.audio.TextToSpeechModel;
 import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.decision.DecisionModel;
+import dev.langchain4j.model.decision.request.DecisionRequest;
+import dev.langchain4j.model.decision.request.YesNoQuestion;
+import dev.langchain4j.model.decision.response.YesNoAnswer;
 import dev.langchain4j.model.openai.OpenAiResponsesChatModel;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.inject.qualifiers.Qualifiers;
@@ -26,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The audio transcription, text-to-speech and Responses API models, against a fake OpenAI endpoint.
+ * The audio transcription, text-to-speech, decision and Responses API models, against a fake OpenAI endpoint.
  */
 class OpenAiAudioAndResponsesTest {
 
@@ -54,6 +58,8 @@ class OpenAiAudioAndResponsesTest {
             } else if (path.endsWith("/audio/speech")) {
                 response = new byte[] {1, 2, 3};
                 contentType = "audio/mpeg";
+            } else if (path.endsWith("/decisions")) {
+                response = "{\"model\":\"test\",\"answers\":[{\"name\":\"refund\",\"type\":\"predicate\",\"probability\":0.9}]}".getBytes(StandardCharsets.UTF_8);
             } else {
                 response = RESPONSE.getBytes(StandardCharsets.UTF_8);
             }
@@ -82,6 +88,7 @@ class OpenAiAudioAndResponsesTest {
         try (ApplicationContext context = context(Map.of())) {
             assertFalse(context.containsBean(AudioTranscriptionModel.class));
             assertFalse(context.containsBean(TextToSpeechModel.class));
+            assertFalse(context.containsBean(DecisionModel.class));
             assertFalse(context.containsBean(OpenAiResponsesChatModel.class));
         }
     }
@@ -104,6 +111,19 @@ class OpenAiAudioAndResponsesTest {
             "langchain4j.open-ai.text-to-speech-model.voice", "alloy"))) {
             Audio audio = context.getBean(TextToSpeechModel.class).synthesize("Micronaut").audio();
             assertEquals(3, audio.binaryData().length);
+        }
+    }
+
+    @Test
+    void decides() {
+        try (ApplicationContext context = context(Map.of("langchain4j.open-ai.decision-model.model-name", "test"))) {
+            DecisionRequest request = DecisionRequest.builder()
+                .input("I want my money back")
+                .question("refund", YesNoQuestion.from("Is this a refund request?"))
+                .build();
+            YesNoAnswer answer = (YesNoAnswer) context.getBean(DecisionModel.class).decide(request).answers().get("refund");
+            assertEquals(0.9, answer.probability());
+            assertTrue(paths.contains("/decisions"), paths::toString);
         }
     }
 

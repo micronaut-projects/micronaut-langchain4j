@@ -25,8 +25,8 @@ import io.micronaut.inject.visitor.VisitorContext;
 import java.util.List;
 
 /**
- * Makes the {@link CompensateFor} methods executable, so that the tool registry finds them without reflection and
- * reports that their compensating actions are not registered.
+ * Makes the {@link CompensateFor} methods executable, so that the tool registry finds and invokes them without
+ * reflection.
  *
  * @since 2.4.0
  */

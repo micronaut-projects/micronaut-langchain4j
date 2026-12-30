@@ -26,6 +26,8 @@ import dev.langchain4j.service.tool.AiServiceTool;
 import dev.langchain4j.service.tool.ToolArgumentsErrorHandler;
 import dev.langchain4j.service.tool.ToolExecutionErrorHandler;
 import dev.langchain4j.service.tool.ToolProvider;
+import dev.langchain4j.service.tool.policy.ToolCallApprover;
+import dev.langchain4j.service.tool.policy.ToolCallPolicy;
 import dev.langchain4j.service.tool.search.ToolSearchStrategy;
 import dev.langchain4j.spi.ServiceHelper;
 import dev.langchain4j.spi.services.PublisherAdapter;
@@ -36,6 +38,7 @@ import io.micronaut.context.Qualifier;
 import io.micronaut.context.annotation.Bean;
 import io.micronaut.context.annotation.Factory;
 import io.micronaut.context.annotation.Parameter;
+import io.micronaut.context.exceptions.NonUniqueBeanException;
 import org.jspecify.annotations.Nullable;
 import io.micronaut.core.type.Argument;
 import io.micronaut.core.util.CollectionUtils;
@@ -112,6 +115,8 @@ public class AiServiceFactory {
         lookupByNameOrDefault(name, ToolExecutionErrorHandler.class, builder::toolExecutionErrorHandler);
         lookupByNameOrDefault(name, ToolArgumentsErrorHandler.class, builder::toolArgumentsErrorHandler);
         lookupByNameOrDefault(name, ToolSearchStrategy.class, builder::toolSearchStrategy);
+        findToolCallRule(name, ToolCallPolicy.class).ifPresent(builder::toolCallPolicy);
+        findToolCallRule(name, ToolCallApprover.class).ifPresent(builder::toolCallApprover);
         configureToolCalling(name, builder);
 
         // AiServiceListener beans observe every AI service, Micronaut event listeners receive the same events
@@ -155,9 +160,7 @@ public class AiServiceFactory {
                 .forEach(toolProviders::add);
         } else if (mcpClients == null) {
             // like the other components: the provider named after the service, otherwise the default one
-            String name = serviceDef.name();
-            Optional<ToolProvider> toolProvider = name != null ? beanContext.findBean(ToolProvider.class, Qualifiers.byName(name)) : Optional.empty();
-            toolProvider.or(this::defaultToolProvider).ifPresent(toolProviders::add);
+            findByNameOrUnqualified(serviceDef.name(), ToolProvider.class).ifPresent(toolProviders::add);
         }
         if (mcpClients != null && !mcpClients.isEmpty()) {
             toolProviders.add(McpToolProviders.create(beanContext, serviceDef.type(), mcpClients));
@@ -171,18 +174,41 @@ public class AiServiceFactory {
     }
 
     /**
-     * The default tool provider is the only {@code @Primary} {@link ToolProvider} bean, otherwise the only unqualified
-     * one. Providers qualified with a name are only used by the services that select them, and several primary (or,
-     * without a primary one, several unqualified) providers are ambiguous, so none is used rather than exposing tools
-     * to a service by accident.
+     * Finds the bean named after the service, otherwise the default one: the only {@code @Primary} bean of the type, or
+     * the only unqualified one. Beans qualified with another name are only used by the services that select them, and
+     * several primary (or, without a primary one, several unqualified) beans are ambiguous, so none is used rather than
+     * exposing tools to a service by accident.
      */
-    private Optional<ToolProvider> defaultToolProvider() {
-        Collection<BeanDefinition<ToolProvider>> definitions = beanContext.getBeanDefinitions(ToolProvider.class);
-        List<BeanDefinition<ToolProvider>> candidates = definitions.stream().filter(BeanDefinition::isPrimary).toList();
-        if (candidates.isEmpty()) {
-            candidates = definitions.stream().filter(definition -> definition.getDeclaredQualifier() == null).toList();
+    private <T> Optional<T> findByNameOrUnqualified(@Nullable String name, Class<T> beanType) {
+        Optional<T> named = name != null ? beanContext.findBean(beanType, Qualifiers.byName(name)) : Optional.empty();
+        if (named.isPresent()) {
+            return named;
         }
+        List<BeanDefinition<T>> candidates = defaultCandidates(beanType);
         return candidates.size() == 1 ? Optional.of(beanContext.getBean(candidates.getFirst())) : Optional.empty();
+    }
+
+    /**
+     * Finds the policy or the approver of the tool calls of a service. One that is named after another service must not
+     * decide about the calls of this one, and an ambiguous one is an error: ignoring it would let the calls run.
+     */
+    private <T> Optional<T> findToolCallRule(@Nullable String name, Class<T> beanType) {
+        Optional<T> rule = findByNameOrUnqualified(name, beanType);
+        if (rule.isEmpty()) {
+            List<BeanDefinition<T>> candidates = defaultCandidates(beanType);
+            if (candidates.size() > 1) {
+                throw new NonUniqueBeanException(beanType, candidates.iterator());
+            }
+        }
+        return rule;
+    }
+
+    private <T> List<BeanDefinition<T>> defaultCandidates(Class<T> beanType) {
+        Collection<BeanDefinition<T>> definitions = beanContext.getBeanDefinitions(beanType);
+        List<BeanDefinition<T>> primary = definitions.stream().filter(BeanDefinition::isPrimary).toList();
+        return primary.isEmpty()
+            ? definitions.stream().filter(definition -> definition.getDeclaredQualifier() == null).toList()
+            : primary;
     }
 
     private void configureToolCalling(@Nullable String name, AiServices<Object> builder) {
@@ -195,6 +221,9 @@ public class AiServiceFactory {
         }
         if (configuration.getMaxToolCallingRoundTrips() != null) {
             builder.maxToolCallingRoundTrips(configuration.getMaxToolCallingRoundTrips());
+        }
+        if (configuration.isCompensateOnToolErrors()) {
+            builder.compensateOnToolErrors(true);
         }
         if (configuration.isExecuteToolsConcurrently()) {
             String executorName = configuration.getToolExecutor();

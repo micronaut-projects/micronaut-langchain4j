@@ -1,0 +1,95 @@
+package io.micronaut.langchain4j.agentic.decision;
+
+import dev.langchain4j.agentic.Agent;
+import dev.langchain4j.agentic.declarative.SequenceAgent;
+import dev.langchain4j.model.decision.DecisionModel;
+import dev.langchain4j.model.decision.request.DecisionRequest;
+import dev.langchain4j.model.decision.request.FieldsInput;
+import dev.langchain4j.model.decision.request.TextInput;
+import dev.langchain4j.model.decision.response.DecisionResponse;
+import dev.langchain4j.model.decision.response.YesNoAnswer;
+import dev.langchain4j.service.V;
+import dev.langchain4j.service.decision.Decide;
+import dev.langchain4j.service.decision.ThresholdContext;
+import dev.langchain4j.service.decision.ThresholdProvider;
+import io.micronaut.context.ApplicationContext;
+import io.micronaut.context.annotation.Requires;
+import io.micronaut.langchain4j.agentic.annotation.AgenticService;
+import jakarta.inject.Named;
+import jakarta.inject.Singleton;
+import org.junit.jupiter.api.Test;
+
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The decision agents get their decision model, and the threshold provider named after them, from the bean context.
+ */
+class DecisionAgentTest {
+
+    private static final String SPEC_NAME = "DecisionAgentTest";
+
+    @Test
+    void aDecisionAgentUsesTheDecisionModelBean() {
+        try (var context = ApplicationContext.run(Map.of("spec.name", SPEC_NAME))) {
+            RefundDetector detector = context.getBean(RefundDetector.class);
+            assertTrue(detector.isRefund("I want my money back"));
+            assertFalse(detector.isRefund("How do I log in?"));
+        }
+    }
+
+    @Test
+    void aDecisionAgentIsASubAgentOfAWorkflow() {
+        try (var context = ApplicationContext.run(Map.of("spec.name", SPEC_NAME))) {
+            assertTrue(context.getBean(RefundWorkflow.class).run("I want my money back"));
+        }
+    }
+
+    @Test
+    void theThresholdProviderNamedAfterTheAgentApplies() {
+        try (var context = ApplicationContext.run(Map.of("spec.name", SPEC_NAME, "strict", "true"))) {
+            assertFalse(context.getBean(RefundDetector.class).isRefund("I want my money back"));
+        }
+    }
+
+    @Requires(property = "spec.name", value = SPEC_NAME)
+    @AgenticService
+    public interface RefundDetector {
+        @Agent(description = "Detects the refund requests", outputKey = "refund")
+        @Decide("Is this a refund request?")
+        boolean isRefund(@V("message") String message);
+    }
+
+    @Requires(property = "spec.name", value = SPEC_NAME)
+    @AgenticService
+    public interface RefundWorkflow {
+        @SequenceAgent(outputKey = "refund", subAgents = RefundDetector.class)
+        boolean run(@V("message") String message);
+    }
+
+    @Singleton
+    @Requires(property = "spec.name", value = SPEC_NAME)
+    static class MoneyModel implements DecisionModel {
+        @Override
+        public DecisionResponse doDecide(DecisionRequest request) {
+            String input = request.input() instanceof FieldsInput fields
+                ? fields.fields().toString() : ((TextInput) request.input()).text();
+            DecisionResponse.Builder response = DecisionResponse.builder();
+            request.questions().keySet().forEach(question ->
+                response.answer(question, YesNoAnswer.from(input.contains("money") ? 0.9 : 0.1)));
+            return response.build();
+        }
+    }
+
+    @Singleton
+    @Named("decision-agent-test") // the id of the agent, derived from its type
+    @Requires(property = "strict", value = "true")
+    static class StrictThreshold implements ThresholdProvider {
+        @Override
+        public Double threshold(ThresholdContext context) {
+            return 0.95;
+        }
+    }
+}

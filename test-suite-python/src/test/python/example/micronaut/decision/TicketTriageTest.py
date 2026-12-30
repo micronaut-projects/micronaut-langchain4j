@@ -41,5 +41,5 @@ class FirstOptionDecisionModel(DecisionModel):
                     answer.probability(option, 0.9 if option == options[0] else 0.1)
                 response.answer(name, answer.build())
             else:
-                response.answer(name, YesNoAnswer.of(0.1))
+                response.answer(name, YesNoAnswer.from_(0.1))
         return response.build()

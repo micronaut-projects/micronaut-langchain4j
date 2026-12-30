@@ -36,6 +36,10 @@ langchain4j:
       voice: alloy
 ----
 
+==== Decisions
+
+The decision model (`dev.langchain4j.model.decision.DecisionModel`, see <<decisionServices, Decision Services>>) is only created when it is configured, under `langchain4j.open-ai.decision-model`.
+
 ==== Responses API
 
 The chat models of the https://platform.openai.com/docs/api-reference/responses[Responses API] are configured under `langchain4j.open-ai-responses`, and share the API key and other common settings of `langchain4j.open-ai`. Since the Chat Completions model is the default OpenAI chat model, configure the Responses models with a name, and select them with the name, for example with `@AiService(named = "assistant")`:

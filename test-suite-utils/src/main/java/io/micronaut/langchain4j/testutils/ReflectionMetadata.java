@@ -38,6 +38,7 @@ public final class ReflectionMetadata {
     private static final Set<String> MODEL_INTERFACES = Set.of(
         "dev.langchain4j.model.chat.ChatModel",
         "dev.langchain4j.model.chat.StreamingChatModel",
+        "dev.langchain4j.model.decision.DecisionModel",
         "dev.langchain4j.model.language.LanguageModel",
         "dev.langchain4j.model.language.StreamingLanguageModel",
         "dev.langchain4j.model.embedding.EmbeddingModel",

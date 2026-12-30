@@ -18,6 +18,7 @@ package io.micronaut.langchain4j.agentic;
 import dev.langchain4j.agentic.AgenticServices;
 import dev.langchain4j.agentic.UntypedAgent;
 import dev.langchain4j.agentic.agent.AgentBuilder;
+import dev.langchain4j.agentic.agent.DecisionAgentBuilder;
 import dev.langchain4j.agentic.declarative.ChatModelSupplier;
 import dev.langchain4j.agentic.declarative.StreamingChatModelSupplier;
 import dev.langchain4j.agentic.workflow.ConditionalAgentService;
@@ -34,6 +35,8 @@ import dev.langchain4j.agentic.workflow.impl.SequentialAgentServiceImpl;
 import dev.langchain4j.memory.chat.ChatMemoryProvider;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.decision.DecisionModel;
+import dev.langchain4j.service.decision.ThresholdProvider;
 import dev.langchain4j.service.tool.ToolProvider;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import io.micronaut.context.BeanContext;
@@ -112,13 +115,18 @@ public final class AgenticServiceFactory {
             try {
                 Object[] agent = new Object[1];
                 // the parameters of the static supplier methods (@ChatModelSupplier, @McpClientSupplier, ...) are beans
+                AgentTypes.register(iface, beanContext);
                 BeanContextSupplierParameterResolver.creating(beanContext, () -> agent[0] = AgenticServices.createAgenticSystem(
                     (Class) iface,
                     chatModel,
-                    new AgenticServices.AgentConfigurator(ctx -> {
-                        applyBuilderConfig(beanContext, serviceDef, iface, chatModel, ctx);
-                        fireAgentBuilderListeners(beanContext, ctx);
-                    }, null, null)
+                    AgenticServices.AgentConfigurator.builder()
+                        .configurator(ctx -> configureAgent(beanContext, serviceDef, iface, chatModel, ctx))
+                        .subAgentResolver(type -> {
+                            AgentTypes.register(type, beanContext);
+                            // LangChain4j builds the sub-agent from its type
+                            return null;
+                        })
+                        .build()
                 ));
                 this.beanContext.set(beanContext);
                 return agent[0];
@@ -140,7 +148,37 @@ public final class AgenticServiceFactory {
         BeanContext context = beanContext.get();
         if (context != null) {
             BeanContextSupplierParameterResolver.release(context);
+            AgentTypes.release(context);
         }
+    }
+
+    /**
+     * LangChain4j configures the AI agents, the decision agents and the workflows, each with its own builder: the
+     * workflow builders are beans already.
+     */
+    private static void configureAgent(BeanContext beanContext,
+                                       AgenticServiceInfo<Object> serviceDef,
+                                       Class<?> rootInterface,
+                                       @Nullable ChatModel rootChatModel,
+                                       AgenticServices.DeclarativeAgentCreationContext<?> ctx) {
+        if (ctx.agentBuilder() != null) {
+            applyBuilderConfig(beanContext, serviceDef, rootInterface, rootChatModel, ctx);
+            fireAgentBuilderListeners(beanContext, ctx);
+        } else if (ctx.decisionAgentBuilder() != null) {
+            configureDecisionAgent(beanContext, deriveAgentName(resolveAgentInterface(ctx.agentServiceClass())), ctx.decisionAgentBuilder());
+        }
+    }
+
+    /**
+     * The decision model is the bean named after the agent, otherwise the default one, unless the agent supplies its
+     * own. LangChain4j rejects the threshold of an agent without a boolean answer, so only the provider named after the
+     * agent applies.
+     */
+    private static void configureDecisionAgent(BeanContext beanContext, String agentName, DecisionAgentBuilder<?> builder) {
+        if (!builder.hasDecisionModel()) {
+            lookupByNameOrDefault(beanContext, agentName, DecisionModel.class, builder::decisionModel);
+        }
+        beanContext.findBean(ThresholdProvider.class, Qualifiers.byName(agentName)).ifPresent(builder::thresholdProvider);
     }
 
     private static void fireAgentBuilderListeners(BeanContext beanContext,

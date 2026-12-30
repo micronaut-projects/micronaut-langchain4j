@@ -45,6 +45,7 @@ public final class AiServiceConfiguration {
     private @Nullable Integer maxToolCallingRoundTrips;
     private boolean executeToolsConcurrently;
     private @Nullable String toolExecutor;
+    private boolean compensateOnToolErrors;
 
     /**
      * @param name The name of the AI service, or {@value #DEFAULT}
@@ -108,5 +109,24 @@ public final class AiServiceConfiguration {
      */
     public void setToolExecutor(@Nullable String toolExecutor) {
         this.toolExecutor = toolExecutor;
+    }
+
+    /**
+     * @return Whether the tools that succeeded are compensated when another tool fails
+     * @since 2.5.0
+     */
+    public boolean isCompensateOnToolErrors() {
+        return compensateOnToolErrors;
+    }
+
+    /**
+     * Sets whether the {@link dev.langchain4j.agent.tool.CompensateFor} methods of the tools that succeeded are called
+     * when another tool of the same invocation fails or the invocation is cancelled. Defaults to {@code false}.
+     *
+     * @param compensateOnToolErrors Whether to compensate the tools
+     * @since 2.5.0
+     */
+    public void setCompensateOnToolErrors(boolean compensateOnToolErrors) {
+        this.compensateOnToolErrors = compensateOnToolErrors;
     }
 }

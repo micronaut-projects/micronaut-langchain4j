@@ -39,6 +39,7 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -121,7 +122,7 @@ class ExecutableMethodToolsTest {
     }
 
     @Test
-    void compensatingActionsAreFoundToBeReportedAndAreNotTools() {
+    void compensatingActionsBelongToTheirToolAndAreNotTools() {
         BeanDefinition<Booking> definition = beanContext.getBeanDefinition(Booking.class);
 
         assertEquals(List.of("cancelFlight"), ToolRegistry.compensatingMethods(definition).stream()
@@ -130,6 +131,7 @@ class ExecutableMethodToolsTest {
         assertEquals(List.of("bookFlight"), toolRegistry.getAiServiceTools(Set.of(Booking.class)).stream()
             .map(tool -> tool.toolSpecification().name())
             .toList());
+        assertNotNull(toolRegistry.getAiServiceTools(Set.of(Booking.class)).getFirst().compensatingAction());
         assertTrue(ToolRegistry.compensatingMethods(beanContext.getBeanDefinition(Calculator.class)).isEmpty());
     }
 
@@ -191,7 +193,6 @@ class ExecutableMethodToolsTest {
 
         @CompensateFor("bookFlight")
         void cancelFlight(String flight) {
-            // not registered as a compensating action: the test checks that it is found to be reported
         }
     }
 

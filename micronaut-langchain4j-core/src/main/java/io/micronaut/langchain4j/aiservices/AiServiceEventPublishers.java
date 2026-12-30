@@ -15,16 +15,23 @@
  */
 package io.micronaut.langchain4j.aiservices;
 
+import dev.langchain4j.observability.api.event.AiServiceCancelledEvent;
 import dev.langchain4j.observability.api.event.AiServiceCompletedEvent;
 import dev.langchain4j.observability.api.event.AiServiceErrorEvent;
 import dev.langchain4j.observability.api.event.AiServiceEvent;
+import dev.langchain4j.observability.api.event.AiServiceInvocationSummaryEvent;
 import dev.langchain4j.observability.api.event.AiServiceRequestIssuedEvent;
 import dev.langchain4j.observability.api.event.AiServiceResponseReceivedEvent;
 import dev.langchain4j.observability.api.event.AiServiceStartedEvent;
 import dev.langchain4j.observability.api.event.InputGuardrailExecutedEvent;
 import dev.langchain4j.observability.api.event.OutputGuardrailExecutedEvent;
+import dev.langchain4j.observability.api.event.RetrievalAugmentedEvent;
+import dev.langchain4j.observability.api.event.ToolCallDecidedEvent;
+import dev.langchain4j.observability.api.event.ToolCallEscalatedEvent;
 import dev.langchain4j.observability.api.event.ToolCompensatedEvent;
 import dev.langchain4j.observability.api.event.ToolExecutedEvent;
+import dev.langchain4j.observability.api.event.ToolInputGuardrailExecutedEvent;
+import dev.langchain4j.observability.api.event.ToolOutputGuardrailExecutedEvent;
 import dev.langchain4j.observability.api.listener.AiServiceListener;
 import io.micronaut.context.BeanContext;
 import io.micronaut.context.event.ApplicationEventListener;
@@ -47,10 +54,17 @@ final class AiServiceEventPublishers {
         AiServiceResponseReceivedEvent.class,
         AiServiceCompletedEvent.class,
         AiServiceErrorEvent.class,
+        AiServiceCancelledEvent.class,
+        AiServiceInvocationSummaryEvent.class,
+        RetrievalAugmentedEvent.class,
         InputGuardrailExecutedEvent.class,
         OutputGuardrailExecutedEvent.class,
         ToolExecutedEvent.class,
-        ToolCompensatedEvent.class
+        ToolCompensatedEvent.class,
+        ToolInputGuardrailExecutedEvent.class,
+        ToolOutputGuardrailExecutedEvent.class,
+        ToolCallDecidedEvent.class,
+        ToolCallEscalatedEvent.class
     );
 
     private AiServiceEventPublishers() {

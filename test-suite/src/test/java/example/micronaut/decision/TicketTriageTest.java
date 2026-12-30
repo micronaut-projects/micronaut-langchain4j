@@ -43,7 +43,7 @@ class TicketTriageTest {
                     choice.options().keySet().forEach(option -> answer.probability(option, option.equals(first) ? 0.9 : 0.1));
                     response.answer(name, answer.build());
                 } else {
-                    response.answer(name, YesNoAnswer.of(0.1));
+                    response.answer(name, YesNoAnswer.from(0.1));
                 }
             });
             return response.build();

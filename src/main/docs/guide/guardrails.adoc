@@ -14,6 +14,38 @@ snippet::example.micronaut.aiservice.guardrails.GuardedAssistant[source="main"]
 
 Output guardrails are declared the same way with `@OutputGuardrails`. They can ask the model to retry or reprompt it, up to the `maxRetries` of the annotation.
 
-A guardrail class that is not a bean is instantiated with its public no-argument constructor, which requires reflection in a GraalVM native image. The guardrails provided by LangChain4j's `dev.langchain4j:langchain4j-guardrails` module (for example the prompt injection and moderation guardrails) can be used this way, or registered as beans with a factory to configure them.
+=== Tool Guardrails
+
+LangChain4j's `@ToolInputGuardrails` and `@ToolOutputGuardrails` validate, and can rewrite, the arguments of a tool before it runs and its result before it is sent to the model. Declare them on a `@Tool` method, or on the class to apply to all its tools:
+
+[source,java]
+----
+@Singleton
+class FileTools {
+
+    @Tool("Reads a file")
+    @ToolInputGuardrails(PathGuardrail.class) // <1>
+    String read(String path) { ... }
+}
+
+@Singleton
+class PathGuardrail implements ToolInputGuardrail { // <2>
+
+    @Override
+    public ToolInputGuardrailResult validate(ToolInputGuardrailRequest request) {
+        return String.valueOf(request.toolArgumentsAsMap().get("path")).startsWith("docs/")
+            ? success()
+            : failure("Only the files of docs can be read"); // <3>
+    }
+}
+----
+
+<1> The guardrail validates the arguments of this tool.
+<2> Like the other guardrails, it is resolved as a bean.
+<3> The tool does not run, and the message is sent to the model. A `fatal` result stops the invocation.
+
+=== Guardrail Classes
+
+A guardrail class that is not a bean is instantiated with its no-argument constructor, which requires reflection in a GraalVM native image. The guardrails provided by LangChain4j's `dev.langchain4j:langchain4j-guardrails` module (for example the prompt injection and moderation guardrails) can be used this way, or registered as beans with a factory to configure them.
 
 The guardrails also produce events, see <<aiServiceEvents, AI Service Events>>.

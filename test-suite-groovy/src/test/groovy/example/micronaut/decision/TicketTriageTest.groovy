@@ -43,7 +43,7 @@ class TicketTriageTest {
                     question.options().keySet().each { answer.probability(it, it == first ? 0.9d : 0.1d) }
                     response.answer(name, answer.build())
                 } else {
-                    response.answer(name, YesNoAnswer.of(0.1d))
+                    response.answer(name, YesNoAnswer.from(0.1d))
                 }
             }
             response.build()

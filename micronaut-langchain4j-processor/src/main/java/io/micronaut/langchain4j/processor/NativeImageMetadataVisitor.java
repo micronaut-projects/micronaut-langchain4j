@@ -74,7 +74,6 @@ public final class NativeImageMetadataVisitor implements TypeElementVisitor<Obje
     private static final String AGENTIC_SCOPE_OWNER = "dev.langchain4j.agentic.internal.AgenticScopeOwner";
     private static final String AGENTIC_SCOPE_ACCESS = "dev.langchain4j.agentic.scope.AgenticScopeAccess";
     private static final String CHAT_MEMORY_ACCESS = "dev.langchain4j.service.memory.ChatMemoryAccess";
-    private static final String CHAT_MESSAGES_ACCESS = "dev.langchain4j.agentic.agent.ChatMessagesAccess";
     private static final String RESPONSE_RECEIVED_LISTENER = "dev.langchain4j.observability.api.listener.AiServiceResponseReceivedListener";
 
     /**
@@ -87,7 +86,6 @@ public final class NativeImageMetadataVisitor implements TypeElementVisitor<Obje
         AGENTIC_SCOPE_OWNER,
         AGENTIC_SCOPE_ACCESS,
         CHAT_MEMORY_ACCESS,
-        CHAT_MESSAGES_ACCESS,
         RESPONSE_RECEIVED_LISTENER
     );
 
@@ -143,9 +141,11 @@ public final class NativeImageMetadataVisitor implements TypeElementVisitor<Obje
         if (agent) {
             if (element.isInterface()) {
                 // AgentBuilder, AgentUtil.buildAgent (workflows) and PlannerBasedInvocationHandler.withAgenticScope
-                entries.add(proxy(type, INTERNAL_AGENT, AGENTIC_SCOPE_OWNER, CHAT_MEMORY_ACCESS, CHAT_MESSAGES_ACCESS, RESPONSE_RECEIVED_LISTENER));
+                entries.add(proxy(type, INTERNAL_AGENT, AGENTIC_SCOPE_OWNER, CHAT_MEMORY_ACCESS, RESPONSE_RECEIVED_LISTENER));
                 entries.add(proxy(type, INTERNAL_AGENT, AGENTIC_SCOPE_OWNER, AGENTIC_SCOPE_ACCESS));
                 entries.add(proxy(type, INTERNAL_AGENT, AGENTIC_SCOPE_OWNER));
+                // DecisionAgentBuilder
+                entries.add(proxy(type, INTERNAL_AGENT));
             }
             for (String agenticInterface : AGENTIC_INTERFACES) {
                 entries.add("""
