@@ -8,24 +8,39 @@ import io.micronaut.langchain4j.http.client.ModelAuthRequest;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
 
+import java.net.URI;
+
 @Singleton
 @Requires(property = "ai-gateway.host") // <1>
 public class GatewayAuthProvider implements ModelAuthProvider {
 
-    private final String gatewayHost;
+    private final URI gateway;
     private final Environment environment;
 
     public GatewayAuthProvider(@Value("${ai-gateway.host}") String gatewayHost, Environment environment) {
-        this.gatewayHost = gatewayHost;
+        this.gateway = URI.create("https://" + gatewayHost);
+        if (gateway.getHost() == null) {
+            throw new IllegalArgumentException("Invalid ai-gateway.host: " + gatewayHost);
+        }
         this.environment = environment;
     }
 
     @Override
     public @Nullable String authorization(ModelAuthRequest request) {
-        if (!gatewayHost.equals(request.uri().getHost())) {
+        if (!isGateway(request.uri())) {
             return null; // <2>
         }
         return "Bearer " + currentToken(); // <3>
+    }
+
+    private boolean isGateway(URI uri) {
+        return "https".equalsIgnoreCase(uri.getScheme())
+            && gateway.getHost().equalsIgnoreCase(uri.getHost())
+            && port(gateway) == port(uri);
+    }
+
+    private static int port(URI uri) {
+        return uri.getPort() == -1 ? 443 : uri.getPort();
     }
 
     private String currentToken() {
