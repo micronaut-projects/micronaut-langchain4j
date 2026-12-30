@@ -51,6 +51,7 @@ class ToolControlsTest:
         self.booking.chat('bookFlight {"flight":"LX2"};pay {}')
         assert self.booking_tools.booked() == "LX1"
 
+        assert "LX1 is already booked" in self.booking.chat('bookFlight {"flight":"LX1"}')
         # the booking of the first invocation is not the one of this invocation to cancel
         self.booking.chat('bookFlight {"flight":"LX1"};pay {}')
         assert self.booking_tools.booked() == "LX1"

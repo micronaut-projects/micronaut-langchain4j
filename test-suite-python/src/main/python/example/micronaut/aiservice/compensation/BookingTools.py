@@ -1,19 +1,19 @@
 from dev.langchain4j.agent.tool import CompensateFor, Tool
 from jakarta.inject import Singleton
 from java.lang import IllegalStateException
+from java.util.concurrent import ConcurrentHashMap
 
 
 @Singleton
 class BookingTools:
 
     def __init__(self):
-        self.flights = []
+        self.flights = ConcurrentHashMap.newKeySet()
 
     @Tool("Books a flight")
     def bookFlight(self, flight: str) -> str:
-        if flight in self.flights:
+        if not self.flights.add(flight):
             raise IllegalStateException(flight + " is already booked")  # <1>
-        self.flights.append(flight)
         return "Booked " + flight
 
     @CompensateFor("bookFlight")  # <2>
