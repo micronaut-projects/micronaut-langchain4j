@@ -59,6 +59,7 @@ class DecisionAgentTest {
     void theNameOfTheServiceSelectsTheDecisionModel() {
         try (var context = ApplicationContext.run(Map.of("spec.name", SPEC_NAME, "named", "true"))) {
             assertTrue(context.getBean(Triage.class).isUrgent("Hello"));
+            assertTrue(context.getBean(TriageWorkflow.class).run("Hello"));
         }
     }
 
@@ -68,6 +69,13 @@ class DecisionAgentTest {
         @Agent(description = "Detects the urgent requests", outputKey = "urgent")
         @Decide("Is this urgent?")
         boolean isUrgent(@V("message") String message);
+    }
+
+    @Requires(property = "named", value = "true")
+    @AgenticService
+    public interface TriageWorkflow {
+        @SequenceAgent(outputKey = "urgent", subAgents = Triage.class)
+        boolean run(@V("message") String message);
     }
 
     @Factory

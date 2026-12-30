@@ -16,7 +16,6 @@
 package io.micronaut.langchain4j.processor;
 
 import dev.langchain4j.agent.tool.Tool;
-import io.micronaut.core.annotation.AnnotationValue;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.inject.ast.ClassElement;
 import io.micronaut.inject.ast.Element;
@@ -29,13 +28,12 @@ import io.micronaut.inject.visitor.VisitorContext;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.Deque;
-import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * Copies the tool guardrails that a tool class inherits from its supertypes, and a {@link Tool} method from the methods
@@ -69,10 +67,14 @@ public class ToolGuardrailsVisitor implements TypeElementVisitor<Object, Object>
         if (tools.isEmpty()) {
             return;
         }
+        List<ClassElement> classHierarchy = classHierarchy(element);
+        List<ClassElement> methodHierarchy = methodHierarchy(element);
         for (String guardrails : GUARDRAILS) {
-            inherit(element, guardrails, element, Optional::of);
+            inherit(element, guardrails, classHierarchy.stream());
             for (MethodElement tool : tools) {
-                inherit(tool, guardrails, tool.getDeclaringType(), type -> overridden(type, tool));
+                // from the tool class, not from the class declaring the method: an interface of the tool class can
+                // declare a method that a superclass implements
+                inherit(tool, guardrails, methodHierarchy.stream().flatMap(type -> overridden(type, tool)));
             }
         }
     }
@@ -80,41 +82,76 @@ public class ToolGuardrailsVisitor implements TypeElementVisitor<Object, Object>
     /**
      * Copies the annotation of the nearest declaration, unless the element has its own.
      */
-    private static void inherit(Element element, String annotation, ClassElement type, Function<ClassElement, Optional<? extends Element>> declaration) {
+    private static void inherit(Element element, String annotation, Stream<? extends Element> declarations) {
         if (element.hasDeclaredAnnotation(annotation)) {
             return;
         }
-        Set<String> visited = new HashSet<>();
-        Deque<ClassElement> supertypes = new ArrayDeque<>(supertypes(type));
-        while (!supertypes.isEmpty()) {
-            ClassElement supertype = supertypes.removeFirst();
-            if (!visited.add(supertype.getName())) {
-                continue;
-            }
-            Element declared = declaration.apply(supertype).orElse(null);
-            if (declared != null && declared.hasDeclaredAnnotation(annotation)) {
-                AnnotationValue<?> value = declared.getDeclaredAnnotation(annotation);
-                if (value != null) {
-                    element.annotate(value);
-                }
-                return;
-            }
-            supertypes.addAll(supertypes(supertype));
+        declarations
+            .filter(declaration -> declaration.hasDeclaredAnnotation(annotation))
+            .findFirst()
+            .map(declaration -> declaration.getDeclaredAnnotation(annotation))
+            .ifPresent(element::annotate);
+    }
+
+    /**
+     * @return The superclasses, then the interfaces, in the order in which LangChain4j looks for a class annotation
+     */
+    private static List<ClassElement> classHierarchy(ClassElement type) {
+        Map<String, ClassElement> hierarchy = new LinkedHashMap<>();
+        Deque<ClassElement> interfaces = new ArrayDeque<>(type.getInterfaces());
+        for (ClassElement superType = type.getSuperType().orElse(null); superType != null; superType = superType.getSuperType().orElse(null)) {
+            hierarchy.put(superType.getName(), superType);
+            interfaces.addAll(superType.getInterfaces());
         }
+        while (!interfaces.isEmpty()) {
+            ClassElement next = interfaces.removeFirst();
+            if (hierarchy.putIfAbsent(next.getName(), next) == null) {
+                interfaces.addAll(next.getInterfaces());
+            }
+        }
+        return List.copyOf(hierarchy.values());
     }
 
-    private static Collection<ClassElement> supertypes(ClassElement type) {
-        List<ClassElement> supertypes = new ArrayList<>();
-        type.getSuperType().ifPresent(supertypes::add);
-        supertypes.addAll(type.getInterfaces());
-        return supertypes;
+    /**
+     * @return The supertypes, breadth first, in the order in which LangChain4j looks for an overridden method
+     */
+    private static List<ClassElement> methodHierarchy(ClassElement type) {
+        Map<String, ClassElement> hierarchy = new LinkedHashMap<>();
+        Deque<ClassElement> types = new ArrayDeque<>(List.of(type));
+        while (!types.isEmpty()) {
+            ClassElement next = types.removeFirst();
+            List<ClassElement> supertypes = new ArrayList<>();
+            next.getSuperType().ifPresent(supertypes::add);
+            supertypes.addAll(next.getInterfaces());
+            for (ClassElement supertype : supertypes) {
+                if (hierarchy.putIfAbsent(supertype.getName(), supertype) == null) {
+                    types.add(supertype);
+                }
+            }
+        }
+        return List.copyOf(hierarchy.values());
     }
 
-    private static Optional<MethodElement> overridden(ClassElement type, MethodElement method) {
-        return type.getEnclosedElements(ElementQuery.ALL_METHODS.onlyDeclared().onlyInstance().named(method.getName()))
+    /**
+     * The signatures are compared too: the compiler does not consider that a method overrides the one of an interface
+     * that its own class does not implement.
+     */
+    private static Stream<MethodElement> overridden(ClassElement type, MethodElement tool) {
+        return type.getEnclosedElements(ElementQuery.ALL_METHODS.onlyDeclared().onlyInstance().named(tool.getName()))
             .stream()
-            .filter(candidate -> Arrays.equals(parameterTypes(candidate), parameterTypes(method)))
-            .findFirst();
+            .filter(candidate -> isOverridable(candidate, tool)
+                && (tool.overrides(candidate) || Arrays.equals(parameterTypes(candidate), parameterTypes(tool))));
+    }
+
+    /**
+     * A private method, or a package-private one of another package, is another method with the same signature.
+     */
+    private static boolean isOverridable(MethodElement candidate, MethodElement tool) {
+        if (candidate.isPrivate()) {
+            return false;
+        }
+        return candidate.isPublic() || candidate.isProtected() || candidate.getDeclaringType().isInterface()
+            || candidate.getDeclaringType().getPackageName().equals(tool.getDeclaringType().getPackageName());
     }
 
     private static String[] parameterTypes(MethodElement method) {

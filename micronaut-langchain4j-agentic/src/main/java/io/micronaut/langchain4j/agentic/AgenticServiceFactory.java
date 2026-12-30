@@ -168,7 +168,7 @@ public final class AgenticServiceFactory {
             Class<?> agentType = resolveAgentInterface(ctx.agentServiceClass());
             configureDecisionAgent(
                 beanContext,
-                agentType == rootInterface ? serviceDef.name() : null,
+                serviceName(beanContext, agentType),
                 deriveAgentName(agentType),
                 ctx.decisionAgentBuilder());
         }
@@ -191,6 +191,17 @@ public final class AgenticServiceFactory {
         findNamed(beanContext, serviceName, ThresholdProvider.class)
             .or(() -> findNamed(beanContext, agentName, ThresholdProvider.class))
             .ifPresent(builder::thresholdProvider);
+    }
+
+    /**
+     * @return The name given by the {@link AgenticService} annotation of the agent, also when it is a sub-agent
+     */
+    @Nullable
+    private static String serviceName(BeanContext beanContext, Class<?> agentType) {
+        return beanContext.getBeanDefinitions(agentType).stream()
+            .flatMap(definition -> definition.stringValue(AgenticService.class, AgenticServiceInterceptor.NAMED_MEMBER).stream())
+            .findFirst()
+            .orElse(null);
     }
 
     private static <T> Optional<T> findNamed(BeanContext beanContext, @Nullable String name, Class<T> beanType) {

@@ -84,6 +84,9 @@ class A2AClientConfiguratorTest {
             // the sub-agents run on other threads
             assertThrows(RuntimeException.class, () -> parallel.run("Hello"));
             assertAuthorizations("Bearer one");
+            // every agent has been created: the last context to create one must not win
+            assertThrows(RuntimeException.class, () -> second.ask("Hello"));
+            assertAuthorizations("Bearer two");
         }
     }
 
