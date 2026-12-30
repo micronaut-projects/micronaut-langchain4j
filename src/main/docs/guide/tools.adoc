@@ -89,8 +89,9 @@ When a tool fails after others succeeded, LangChain4j can undo what the successf
 
 snippet::example.micronaut.aiservice.compensation.BookingTools[source="main"]
 
-<1> The name of the tool. The method has the parameter types of the tool method, or a single `ToolExecution` parameter, which has the request and the result of the tool.
-<2> When the payment fails, the flights booked by the same invocation are cancelled.
+<1> A tool that fails is not compensated, so a second booking of the same flight cannot cancel the first one.
+<2> The name of the tool. The method has the parameter types of the tool method, or a single `ToolExecution` parameter, which has the request and the result of the tool.
+<3> When the payment fails, the flights booked by the same invocation are cancelled.
 
 Then enable the compensation for the service:
 

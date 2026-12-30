@@ -15,15 +15,15 @@ class BookingTools {
 
     @Tool("Books a flight")
     fun bookFlight(flight: String): String {
-        booked.add(flight)
+        check(booked.add(flight)) { "$flight is already booked" } // <1>
         return "Booked $flight"
     }
 
-    @CompensateFor("bookFlight") // <1>
+    @CompensateFor("bookFlight") // <2>
     fun cancelFlight(flight: String) {
         booked.remove(flight)
     }
 
     @Tool("Pays the bookings")
-    fun pay(): String = throw IllegalStateException("The card was declined") // <2>
+    fun pay(): String = throw IllegalStateException("The card was declined") // <3>
 }

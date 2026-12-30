@@ -51,6 +51,10 @@ class ToolControlsTest:
         self.booking.chat('bookFlight {"flight":"LX2"};pay {}')
         assert self.booking_tools.booked() == "LX1"
 
+        # the booking of the first invocation is not the one of this invocation to cancel
+        self.booking.chat('bookFlight {"flight":"LX1"};pay {}')
+        assert self.booking_tools.booked() == "LX1"
+
 
 # Asks for the tool calls of the user message, then answers with the result of the last one.
 @Singleton

@@ -61,6 +61,10 @@ class ToolControlsTest {
 
         assistant.chat("bookFlight {\"flight\":\"LX2\"};pay {}");
         assertEquals(Set.of("LX1"), tools.getFlights());
+
+        // the booking of the first invocation is not the one of this invocation to cancel
+        assistant.chat("bookFlight {\"flight\":\"LX1\"};pay {}");
+        assertEquals(Set.of("LX1"), tools.getFlights());
     }
 
     /**

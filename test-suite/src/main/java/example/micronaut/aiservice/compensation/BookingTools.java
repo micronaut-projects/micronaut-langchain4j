@@ -14,18 +14,20 @@ public class BookingTools {
 
     @Tool("Books a flight")
     public String bookFlight(String flight) {
-        flights.add(flight);
+        if (!flights.add(flight)) {
+            throw new IllegalStateException(flight + " is already booked"); // <1>
+        }
         return "Booked " + flight;
     }
 
-    @CompensateFor("bookFlight") // <1>
+    @CompensateFor("bookFlight") // <2>
     public void cancelFlight(String flight) {
         flights.remove(flight);
     }
 
     @Tool("Pays the bookings")
     public String pay() {
-        throw new IllegalStateException("The card was declined"); // <2>
+        throw new IllegalStateException("The card was declined"); // <3>
     }
 
     public Set<String> getFlights() {
