@@ -7341,24 +7341,39 @@ import io.micronaut.langchain4j.http.client.ModelAuthRequest;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
 
+import java.net.URI;
+
 @Singleton
 @Requires(property = "ai-gateway.host") // <b class="conum">(1)</b>
 public class GatewayAuthProvider implements ModelAuthProvider {
 
-    private final String gatewayHost;
+    private final URI gateway;
     private final Environment environment;
 
     public GatewayAuthProvider(@Value("${ai-gateway.host}") String gatewayHost, Environment environment) {
-        this.gatewayHost = gatewayHost;
+        this.gateway = URI.create("https://" + gatewayHost);
+        if (gateway.getHost() == null) {
+            throw new IllegalArgumentException("Invalid ai-gateway.host: " + gatewayHost);
+        }
         this.environment = environment;
     }
 
     @Override
     public @Nullable String authorization(ModelAuthRequest request) {
-        if (!gatewayHost.equals(request.uri().getHost())) {
+        if (!isGateway(request.uri())) {
             return null; // <b class="conum">(2)</b>
         }
         return "Bearer " + currentToken(); // <b class="conum">(3)</b>
+    }
+
+    private boolean isGateway(URI uri) {
+        return "https".equalsIgnoreCase(uri.getScheme())
+            &amp;&amp; gateway.getHost().equalsIgnoreCase(uri.getHost())
+            &amp;&amp; port(gateway) == port(uri);
+    }
+
+    private static int port(URI uri) {
+        return uri.getPort() == -1 ? 443 : uri.getPort();
     }
 
     private String currentToken() {
@@ -7374,7 +7389,8 @@ public class GatewayAuthProvider implements ModelAuthProvider {
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-python hljs" data-lang="python">from typing import Annotated
 
-from java.lang import IllegalStateException, String
+from java.lang import IllegalArgumentException, IllegalStateException, String
+from java.net import URI
 from micronaut.langchain4j.http.client import ModelAuthProvider, ModelAuthRequest
 from jakarta.inject import Singleton
 from micronaut.context.annotation import Requires, Value
@@ -7387,13 +7403,20 @@ class GatewayAuthProvider(ModelAuthProvider):
 
     def __init__(self, gateway_host: Annotated[str, Value("${ai-gateway.host}")],
                  environment: Environment):
-        self.gateway_host = gateway_host
+        self.gateway = URI.create("https://" + gateway_host)
+        if self.gateway.getHost() is None:
+            raise IllegalArgumentException("Invalid ai-gateway.host: " + gateway_host)
         self.environment = environment
 
     def authorization(self, request: ModelAuthRequest) -&gt; str | None:
-        if self.gateway_host != request.uri().getHost():
+        if self._origin(request.uri()) != self._origin(self.gateway):
             return None  # <b class="conum">(2)</b>
         return "Bearer " + self._current_token()  # <b class="conum">(3)</b>
+
+    def _origin(self, uri: URI) -&gt; tuple[str, str, int]:
+        scheme = (uri.getScheme() or "").lower()
+        port = 443 if scheme == "https" and uri.getPort() == -1 else uri.getPort()
+        return scheme, (uri.getHost() or "").lower(), port
 
     def _current_token(self) -&gt; str:
         # for example a short-lived token of a secret manager, refreshed when it expires
@@ -7413,20 +7436,32 @@ import io.micronaut.context.env.Environment
 import io.micronaut.langchain4j.http.client.ModelAuthProvider
 import io.micronaut.langchain4j.http.client.ModelAuthRequest
 import jakarta.inject.Singleton
+import java.net.URI
 
 @Singleton
 @Requires(property = "ai-gateway.host") // <b class="conum">(1)</b>
 class GatewayAuthProvider(
-    @Value("\${ai-gateway.host}") private val gatewayHost: String,
+    @Value("\${ai-gateway.host}") gatewayHost: String,
     private val environment: Environment
 ) : ModelAuthProvider {
 
+    private val gateway = URI.create("https://$gatewayHost").also {
+        requireNotNull(it.host) { "Invalid ai-gateway.host: $gatewayHost" }
+    }
+
     override fun authorization(request: ModelAuthRequest): String? {
-        if (gatewayHost != request.uri().host) {
+        if (!isGateway(request.uri())) {
             return null // <b class="conum">(2)</b>
         }
         return "Bearer ${currentToken()}" // <b class="conum">(3)</b>
     }
+
+    private fun isGateway(uri: URI): Boolean =
+        "https".equals(uri.scheme, ignoreCase = true) &amp;&amp;
+            gateway.host.equals(uri.host, ignoreCase = true) &amp;&amp;
+            port(gateway) == port(uri)
+
+    private fun port(uri: URI): Int = if (uri.port == -1) 443 else uri.port
 
     private fun currentToken(): String =
         // for example a short-lived token of a secret manager, refreshed when it expires
@@ -7451,20 +7486,33 @@ import jakarta.inject.Singleton
 @Requires(property = "ai-gateway.host") // <b class="conum">(1)</b>
 class GatewayAuthProvider implements ModelAuthProvider {
 
-    private final String gatewayHost
+    private final URI gateway
     private final Environment environment
 
     GatewayAuthProvider(@Value('${ai-gateway.host}') String gatewayHost, Environment environment) {
-        this.gatewayHost = gatewayHost
+        this.gateway = URI.create("https://" + gatewayHost)
+        if (gateway.host == null) {
+            throw new IllegalArgumentException("Invalid ai-gateway.host: " + gatewayHost)
+        }
         this.environment = environment
     }
 
     @Override
     String authorization(ModelAuthRequest request) {
-        if (gatewayHost != request.uri().host) {
+        if (!isGateway(request.uri())) {
             return null // <b class="conum">(2)</b>
         }
         "Bearer ${currentToken()}" // <b class="conum">(3)</b>
+    }
+
+    private boolean isGateway(URI uri) {
+        "https".equalsIgnoreCase(uri.scheme) &amp;&amp;
+            gateway.host.equalsIgnoreCase(uri.host) &amp;&amp;
+            port(gateway) == port(uri)
+    }
+
+    private static int port(URI uri) {
+        uri.port == -1 ? 443 : uri.port
     }
 
     private String currentToken() {
@@ -7480,11 +7528,11 @@ class GatewayAuthProvider implements ModelAuthProvider {
 <table>
 <tr>
 <td><i class="conum" data-value="1"></i><b>1</b></td>
-<td>The provider is only enabled when the gateway is configured.</td>
+<td>The provider is only enabled when the gateway is configured. If the gateway does not use the default port, <code>ai-gateway.host</code> includes it, for example <code>gateway.example.com:8443</code>.</td>
 </tr>
 <tr>
 <td><i class="conum" data-value="2"></i><b>2</b></td>
-<td>Returning <code>null</code> keeps the credentials of the model configuration, here for the models that are not served by the gateway.</td>
+<td>Returning <code>null</code> keeps the credentials of the model configuration, here for the requests that do not go to the gateway over HTTPS.</td>
 </tr>
 <tr>
 <td><i class="conum" data-value="3"></i><b>3</b></td>
