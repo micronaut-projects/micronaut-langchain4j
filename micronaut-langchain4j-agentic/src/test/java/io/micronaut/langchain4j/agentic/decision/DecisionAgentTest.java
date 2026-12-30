@@ -13,6 +13,7 @@ import dev.langchain4j.service.decision.Decide;
 import dev.langchain4j.service.decision.ThresholdContext;
 import dev.langchain4j.service.decision.ThresholdProvider;
 import io.micronaut.context.ApplicationContext;
+import io.micronaut.context.annotation.Factory;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.langchain4j.agentic.annotation.AgenticService;
 import jakarta.inject.Named;
@@ -51,6 +52,48 @@ class DecisionAgentTest {
     void theThresholdProviderNamedAfterTheAgentApplies() {
         try (var context = ApplicationContext.run(Map.of("spec.name", SPEC_NAME, "strict", "true"))) {
             assertFalse(context.getBean(RefundDetector.class).isRefund("I want my money back"));
+        }
+    }
+
+    @Test
+    void theNameOfTheServiceSelectsTheDecisionModel() {
+        try (var context = ApplicationContext.run(Map.of("spec.name", SPEC_NAME, "named", "true"))) {
+            assertTrue(context.getBean(Triage.class).isUrgent("Hello"));
+        }
+    }
+
+    @Requires(property = "named", value = "true")
+    @AgenticService(named = "triage")
+    public interface Triage {
+        @Agent(description = "Detects the urgent requests", outputKey = "urgent")
+        @Decide("Is this urgent?")
+        boolean isUrgent(@V("message") String message);
+    }
+
+    @Factory
+    @Requires(property = "named", value = "true")
+    static class NamedModels {
+        @Singleton
+        @Named("triage")
+        DecisionModel triage() {
+            return always(0.9);
+        }
+
+        @Singleton
+        @Named("other")
+        DecisionModel other() {
+            return always(0.1);
+        }
+
+        private static DecisionModel always(double probability) {
+            return new DecisionModel() {
+                @Override
+                public DecisionResponse doDecide(DecisionRequest request) {
+                    DecisionResponse.Builder response = DecisionResponse.builder();
+                    request.questions().keySet().forEach(question -> response.answer(question, YesNoAnswer.from(probability)));
+                    return response.build();
+                }
+            };
         }
     }
 

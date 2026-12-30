@@ -174,7 +174,7 @@ public interface RefundAgent {
 }
 ----
 
-The agent uses the `DecisionModel` bean named after the agent id (here `refund`), otherwise the default one, unless it declares a `@DecisionModelSupplier`. A `ThresholdProvider` bean only applies to the agent it is named after.
+The agent uses the `DecisionModel` bean named by the `named` member of `@AgenticService`, or named after the agent id (here `refund`), otherwise the default one, unless it declares a `@DecisionModelSupplier`. A `ThresholdProvider` bean only applies when it has one of these names.
 
 [[agenticSuppliers]]
 === Supplier methods

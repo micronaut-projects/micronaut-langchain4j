@@ -135,7 +135,7 @@ langchain4j:
       compensate-on-tool-errors: true
 ----
 
-A warning is logged for an action that can never run: the tool does not exist, or the parameter types differ.
+A tool can only have one compensating action. A warning is logged for an action that can never run: the tool does not exist, or the parameter types differ.
 
 === MCP Tools
 

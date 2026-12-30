@@ -17,8 +17,8 @@ package io.micronaut.langchain4j.agentic;
 
 import dev.langchain4j.agentic.a2a.A2AClientConfigurator;
 import dev.langchain4j.agentic.a2a.A2AClientContext;
-import io.micronaut.context.BeanContext;
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.propagation.PropagatedContext;
 import org.a2aproject.sdk.client.ClientBuilder;
 
 import java.util.Collection;
@@ -49,12 +49,12 @@ public final class BeanA2AClientConfigurator implements A2AClientConfigurator {
 
     @Override
     public void customize(A2AClientContext context, ClientBuilder clientBuilder) {
-        configurators(context).forEach(configurator -> configurator.customize(context, clientBuilder));
+        configurators().forEach(configurator -> configurator.customize(context, clientBuilder));
     }
 
     private static Map<String, String> headers(A2AClientContext context, Function<A2AClientConfigurator, Map<String, String>> headers) {
         Map<String, String> merged = new HashMap<>();
-        for (A2AClientConfigurator configurator : configurators(context)) {
+        for (A2AClientConfigurator configurator : configurators()) {
             Map<String, String> configured = headers.apply(configurator);
             if (configured != null) {
                 merged.putAll(configured);
@@ -63,8 +63,9 @@ public final class BeanA2AClientConfigurator implements A2AClientConfigurator {
         return merged;
     }
 
-    private static Collection<A2AClientConfigurator> configurators(A2AClientContext context) {
-        BeanContext beanContext = AgentTypes.contextOf(context.agentInterface());
-        return beanContext == null ? List.of() : beanContext.getBeansOfType(A2AClientConfigurator.class);
+    private static Collection<A2AClientConfigurator> configurators() {
+        return PropagatedContext.getOrEmpty().find(A2AAgentContext.class)
+            .map(context -> context.beanContext().getBeansOfType(A2AClientConfigurator.class))
+            .orElse(List.of());
     }
 }

@@ -12,18 +12,22 @@ import dev.langchain4j.guardrail.ToolInputGuardrailResult;
 import dev.langchain4j.guardrail.ToolOutputGuardrail;
 import dev.langchain4j.guardrail.ToolOutputGuardrailRequest;
 import dev.langchain4j.guardrail.ToolOutputGuardrailResult;
+import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.observability.api.event.ToolCallDecidedEvent;
 import dev.langchain4j.observability.api.event.ToolInputGuardrailExecutedEvent;
 import dev.langchain4j.observability.api.event.ToolOutputGuardrailExecutedEvent;
+import dev.langchain4j.service.IllegalConfigurationException;
 import dev.langchain4j.service.MemoryId;
 import dev.langchain4j.service.Result;
 import dev.langchain4j.service.UserMessage;
 import dev.langchain4j.service.guardrail.ToolInputGuardrails;
 import dev.langchain4j.service.guardrail.ToolOutputGuardrails;
+import dev.langchain4j.service.tool.AiServiceTool;
 import dev.langchain4j.service.tool.ToolExecution;
+import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.policy.ToolApprovalRequest;
 import dev.langchain4j.service.tool.policy.ToolApprovalResponse;
 import dev.langchain4j.service.tool.policy.ToolCallApprover;
@@ -32,6 +36,7 @@ import dev.langchain4j.service.tool.policy.ToolCallPolicy;
 import dev.langchain4j.service.tool.policy.ToolCallPolicyDecision;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Factory;
+import io.micronaut.context.annotation.Prototype;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.exceptions.BeanContextException;
 import io.micronaut.langchain4j.annotation.AiService;
@@ -44,6 +49,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -173,6 +179,25 @@ class ToolCallControlsTest {
         assertTrue(events.containsAll(List.of("flight LX1", "hotel Ritz", "cancel flight LX1", "cancel hotel booked Ritz")), events::toString);
     }
 
+    @Test
+    void aPrototypeCompensatesWithTheInstanceOfItsTool() {
+        AiServiceTool tool = context.getBean(ToolRegistry.class).getAiServiceTools(Set.of(StatefulTools.class)).getFirst();
+        ToolExecutionRequest request = ToolExecutionRequest.builder().id("1").name("reserve").arguments("{}").build();
+        InvocationContext invocation = InvocationContext.builder().build();
+        ToolExecutionResult result = tool.toolExecutor().executeWithContext(request, invocation);
+        tool.compensatingAction().compensate(ToolExecution.builder()
+            .request(request).result(result).invocationContext(invocation).build()).toCompletableFuture().join();
+        assertEquals(List.of("released 42"), context.getBean(Recorder.class).events);
+    }
+
+    @Test
+    void severalCompensatingActionsOfAToolAreAnError() {
+        ToolRegistry registry = context.getBean(ToolRegistry.class);
+        IllegalConfigurationException error = assertThrows(IllegalConfigurationException.class,
+            () -> registry.getAiServiceTools(Set.of(AmbiguousTools.class)));
+        assertTrue(error.getMessage().contains("undoOne") && error.getMessage().contains("undoTwo"), error::getMessage);
+    }
+
     @Requires(property = "spec.name", value = SPEC_NAME)
     @AiService(tools = FileTools.class)
     interface Files {
@@ -268,6 +293,43 @@ class ToolCallControlsTest {
         @Tool("Pays")
         String pay() {
             throw new IllegalStateException("declined");
+        }
+    }
+
+    @Prototype
+    @Requires(property = "spec.name", value = SPEC_NAME)
+    static class StatefulTools {
+        private final Recorder recorder;
+        private String reservation = "nothing";
+
+        StatefulTools(Recorder recorder) {
+            this.recorder = recorder;
+        }
+
+        @Tool
+        void reserve() {
+            reservation = "42";
+        }
+
+        @CompensateFor("reserve")
+        void release() {
+            recorder.events.add("released " + reservation);
+        }
+    }
+
+    @Singleton
+    @Requires(property = "spec.name", value = SPEC_NAME)
+    static class AmbiguousTools {
+        @Tool
+        void act() {
+        }
+
+        @CompensateFor("act")
+        void undoOne() {
+        }
+
+        @CompensateFor("act")
+        void undoTwo() {
         }
     }
 

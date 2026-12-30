@@ -19,6 +19,8 @@ import dev.langchain4j.agentic.AgenticServices;
 import dev.langchain4j.agentic.UntypedAgent;
 import dev.langchain4j.agentic.agent.AgentBuilder;
 import dev.langchain4j.agentic.agent.DecisionAgentBuilder;
+import dev.langchain4j.agentic.declarative.A2AClientAgent;
+import dev.langchain4j.agentic.internal.AgentUtil;
 import dev.langchain4j.agentic.declarative.ChatModelSupplier;
 import dev.langchain4j.agentic.declarative.StreamingChatModelSupplier;
 import dev.langchain4j.agentic.workflow.ConditionalAgentService;
@@ -55,6 +57,7 @@ import io.micronaut.core.annotation.Experimental;
 import io.micronaut.core.annotation.NonNull;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.core.naming.NameUtils;
+import io.micronaut.core.propagation.PropagatedContext;
 import io.micronaut.core.type.Argument;
 import io.micronaut.core.util.CollectionUtils;
 import io.micronaut.inject.BeanIdentifier;
@@ -65,11 +68,14 @@ import io.micronaut.langchain4j.tools.ToolRegistry;
 import io.micronaut.langchain4j.utils.RetrievalUtils;
 import jakarta.annotation.PreDestroy;
 
+import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.Lock;
@@ -115,19 +121,14 @@ public final class AgenticServiceFactory {
             try {
                 Object[] agent = new Object[1];
                 // the parameters of the static supplier methods (@ChatModelSupplier, @McpClientSupplier, ...) are beans
-                AgentTypes.register(iface, beanContext);
-                BeanContextSupplierParameterResolver.creating(beanContext, () -> agent[0] = AgenticServices.createAgenticSystem(
-                    (Class) iface,
-                    chatModel,
-                    AgenticServices.AgentConfigurator.builder()
-                        .configurator(ctx -> configureAgent(beanContext, serviceDef, iface, chatModel, ctx))
-                        .subAgentResolver(type -> {
-                            AgentTypes.register(type, beanContext);
-                            // LangChain4j builds the sub-agent from its type
-                            return null;
-                        })
-                        .build()
-                ));
+                AgenticServices.AgentConfigurator configurator = AgenticServices.AgentConfigurator.builder()
+                    .configurator(ctx -> configureAgent(beanContext, serviceDef, iface, chatModel, ctx))
+                    // null: LangChain4j builds the sub-agent from its type
+                    .subAgentResolver(type -> isA2AClientAgent(type) ? createA2AClientAgent(beanContext, type) : null)
+                    .build();
+                BeanContextSupplierParameterResolver.creating(beanContext, () -> agent[0] = isA2AClientAgent(iface)
+                    ? createA2AClientAgent(beanContext, iface)
+                    : AgenticServices.createAgenticSystem((Class) iface, chatModel, configurator));
                 this.beanContext.set(beanContext);
                 return agent[0];
             } catch (IllegalArgumentException e) {
@@ -148,7 +149,6 @@ public final class AgenticServiceFactory {
         BeanContext context = beanContext.get();
         if (context != null) {
             BeanContextSupplierParameterResolver.release(context);
-            AgentTypes.release(context);
         }
     }
 
@@ -165,20 +165,55 @@ public final class AgenticServiceFactory {
             applyBuilderConfig(beanContext, serviceDef, rootInterface, rootChatModel, ctx);
             fireAgentBuilderListeners(beanContext, ctx);
         } else if (ctx.decisionAgentBuilder() != null) {
-            configureDecisionAgent(beanContext, deriveAgentName(resolveAgentInterface(ctx.agentServiceClass())), ctx.decisionAgentBuilder());
+            Class<?> agentType = resolveAgentInterface(ctx.agentServiceClass());
+            configureDecisionAgent(
+                beanContext,
+                agentType == rootInterface ? serviceDef.name() : null,
+                deriveAgentName(agentType),
+                ctx.decisionAgentBuilder());
         }
     }
 
     /**
-     * The decision model is the bean named after the agent, otherwise the default one, unless the agent supplies its
-     * own. LangChain4j rejects the threshold of an agent without a boolean answer, so only the provider named after the
-     * agent applies.
+     * The decision model is the bean named by {@code @AgenticService(named)}, or named after the agent, otherwise the default one, unless the agent supplies its
+     * own. LangChain4j rejects the threshold of an agent without a boolean answer, so only a provider with one of these
+     * names applies.
      */
-    private static void configureDecisionAgent(BeanContext beanContext, String agentName, DecisionAgentBuilder<?> builder) {
+    private static void configureDecisionAgent(BeanContext beanContext,
+                                               @Nullable String serviceName,
+                                               String agentName,
+                                               DecisionAgentBuilder<?> builder) {
         if (!builder.hasDecisionModel()) {
-            lookupByNameOrDefault(beanContext, agentName, DecisionModel.class, builder::decisionModel);
+            findNamed(beanContext, serviceName, DecisionModel.class).ifPresentOrElse(
+                builder::decisionModel,
+                () -> lookupByNameOrDefault(beanContext, agentName, DecisionModel.class, builder::decisionModel));
         }
-        beanContext.findBean(ThresholdProvider.class, Qualifiers.byName(agentName)).ifPresent(builder::thresholdProvider);
+        findNamed(beanContext, serviceName, ThresholdProvider.class)
+            .or(() -> findNamed(beanContext, agentName, ThresholdProvider.class))
+            .ifPresent(builder::thresholdProvider);
+    }
+
+    private static <T> Optional<T> findNamed(BeanContext beanContext, @Nullable String name, Class<T> beanType) {
+        return name == null || name.isBlank() ? Optional.empty() : beanContext.findBean(beanType, Qualifiers.byName(name));
+    }
+
+    private static boolean isA2AClientAgent(Class<?> type) {
+        return type.isInterface() && AgentUtil.getAnnotatedMethodOnClass(type, A2AClientAgent.class).isPresent();
+    }
+
+    /**
+     * LangChain4j loads the A2A configurators once for the process, and does not tell them which instance of the agent
+     * they configure: every call of the agent propagates the bean context that created it.
+     */
+    private static Object createA2AClientAgent(BeanContext beanContext, Class<?> type) {
+        Object agent = AgenticServices.createAgenticSystem(type);
+        InvocationHandler handler = Proxy.getInvocationHandler(agent);
+        A2AAgentContext context = new A2AAgentContext(beanContext);
+        return Proxy.newProxyInstance(type.getClassLoader(), agent.getClass().getInterfaces(), (proxy, method, arguments) -> {
+            try (PropagatedContext.Scope ignored = PropagatedContext.getOrEmpty().plus(context).propagate()) {
+                return handler.invoke(proxy, method, arguments);
+            }
+        });
     }
 
     private static void fireAgentBuilderListeners(BeanContext beanContext,

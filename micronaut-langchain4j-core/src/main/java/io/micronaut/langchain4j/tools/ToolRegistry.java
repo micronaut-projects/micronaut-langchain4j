@@ -17,6 +17,7 @@ package io.micronaut.langchain4j.tools;
 
 import dev.langchain4j.agent.tool.CompensateFor;
 import dev.langchain4j.agent.tool.Tool;
+import dev.langchain4j.service.IllegalConfigurationException;
 import dev.langchain4j.service.tool.AiServiceTool;
 import io.micronaut.context.BeanContext;
 import io.micronaut.context.processor.ExecutableMethodProcessor;
@@ -112,19 +113,28 @@ public class ToolRegistry implements ExecutableMethodProcessor<Tool> {
         for (BeanDefinition<?> definition : definitions) {
             for (ExecutableMethod<?, ?> method : compensatingMethods(definition)) {
                 method.stringValue(CompensateFor.class)
-                    .ifPresent(tool -> compensations.put(tool, new Compensation(definition, method)));
+                    .ifPresent(tool -> {
+                        Compensation compensation = new Compensation(definition, method);
+                        Compensation other = compensations.put(tool, compensation);
+                        if (other != null) {
+                            throw IllegalConfigurationException.illegalConfiguration(
+                                "The tool '%s' has several compensating actions: %s and %s", tool, other, compensation);
+                        }
+                    });
             }
         }
+        // one instance of each bean, also for the scopes that create several: an action can need the state of its tool
+        Map<BeanDefinition<?>, Object> beans = new HashMap<>();
         List<AiServiceTool> tools = new ArrayList<>();
         for (BeanDefinition<?> definition : definitions) {
-            Object bean = beanContext.getBean(definition);
+            Object bean = beans.computeIfAbsent(definition, beanContext::getBean);
             for (ExecutableMethod<?, ?> method : beansWithTools.getOrDefault(definition, List.of())) {
                 AiServiceTool.Builder tool = ExecutableMethodToolExecutor.toolBuilder(bean, method)
                     .toolInputGuardrails(ToolGuardrails.input(beanContext, definition, method))
                     .toolOutputGuardrails(ToolGuardrails.output(beanContext, definition, method));
                 Compensation compensation = compensations.remove(ExecutableMethodToolExecutor.toolName(method));
                 if (compensation != null) {
-                    addCompensatingAction(tool, compensation, method);
+                    addCompensatingAction(tool, beans.computeIfAbsent(compensation.definition(), beanContext::getBean), compensation, method);
                 }
                 tools.add(tool.build());
             }
@@ -134,11 +144,10 @@ public class ToolRegistry implements ExecutableMethodProcessor<Tool> {
         return tools;
     }
 
-    private void addCompensatingAction(AiServiceTool.Builder tool, Compensation compensation, ExecutableMethod<?, ?> toolMethod) {
+    private void addCompensatingAction(AiServiceTool.Builder tool, Object bean, Compensation compensation, ExecutableMethod<?, ?> toolMethod) {
         ExecutableMethod<?, ?> method = compensation.method();
         if (ExecutableMethodToolExecutor.acceptsToolExecution(method)
             || Arrays.equals(method.getArgumentTypes(), toolMethod.getArgumentTypes())) {
-            Object bean = beanContext.getBean(compensation.definition());
             tool.compensatingAction(ExecutableMethodToolExecutor.compensatingAction(bean, toolMethod, method));
         } else {
             LOG.warn("The compensating action @CompensateFor(\"{}\") on {} never runs: it must have the same parameter types as the tool"

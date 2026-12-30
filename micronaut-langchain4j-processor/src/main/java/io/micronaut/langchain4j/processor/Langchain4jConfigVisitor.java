@@ -480,6 +480,8 @@ public class Langchain4jConfigVisitor implements TypeElementVisitor<Lang4jConfig
         } else if (modelNameMethod != null && defaultModelName != null) {
             addDefaultModelName(constructorBuilder, modelNameMethod.getName(), defaultModelName, builderField);
             classDefBuilder.addMethod(constructorBuilder.build());
+            // the public constructor of the configurations generated before 2.5.0
+            classDefBuilder.addMethod(MethodDef.constructor().addModifiers(Modifier.PUBLIC).build());
         }
     }
 
