@@ -168,7 +168,7 @@ public final class AgenticServiceFactory {
             Class<?> agentType = resolveAgentInterface(ctx.agentServiceClass());
             configureDecisionAgent(
                 beanContext,
-                serviceName(beanContext, agentType),
+                agentType == rootInterface && serviceDef.name() != null ? serviceDef.name() : serviceName(beanContext, agentType),
                 deriveAgentName(agentType),
                 ctx.decisionAgentBuilder());
         }

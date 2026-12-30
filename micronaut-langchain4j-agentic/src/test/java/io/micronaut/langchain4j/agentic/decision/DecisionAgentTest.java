@@ -15,6 +15,8 @@ import dev.langchain4j.service.decision.ThresholdProvider;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Factory;
 import io.micronaut.context.annotation.Requires;
+import io.micronaut.langchain4j.agentic.AgenticServiceFactory;
+import io.micronaut.langchain4j.agentic.AgenticServiceInfo;
 import io.micronaut.langchain4j.agentic.annotation.AgenticService;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
@@ -60,6 +62,17 @@ class DecisionAgentTest {
         try (var context = ApplicationContext.run(Map.of("spec.name", SPEC_NAME, "named", "true"))) {
             assertTrue(context.getBean(Triage.class).isUrgent("Hello"));
             assertTrue(context.getBean(TriageWorkflow.class).run("Hello"));
+        }
+    }
+
+    @Test
+    void theNameGivenToTheFactoryPrecedesTheAnnotation() {
+        try (var context = ApplicationContext.run(Map.of("spec.name", SPEC_NAME, "named", "true"))) {
+            @SuppressWarnings({"unchecked", "rawtypes"})
+            AgenticServiceInfo<Object> info = new AgenticServiceInfo(
+                context.getBeanDefinition(Triage.class), Triage.class, "other", null, null);
+            Triage triage = (Triage) context.getBean(AgenticServiceFactory.class).buildAgenticService(context, info);
+            assertFalse(triage.isUrgent("Hello"));
         }
     }
 
