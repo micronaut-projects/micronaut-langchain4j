@@ -68,40 +68,17 @@ include::{includedir}configurationProperties/io.micronaut.langchain4j.aiservices
 
 A LangChain4j `ToolCallPolicy` bean decides which tool calls run, which are denied and which must be approved first. A tool can also always require an approval, with `@Tool(requiresApproval = true)`:
 
-[source,java]
-----
-@Factory
-class BankingRules {
-
-    @Singleton
-    @Named("banking") // <1>
-    ToolCallPolicy policy() {
-        return ToolCallPolicy.requireApprovalFor("transferMoney");
-    }
-
-    @Singleton
-    @Named("banking")
-    ToolCallApprover approver() { // <2>
-        return ToolCallApprover.forEachToolCall((call, request) ->
-            call.toolArgumentsAsMap().get("amount") instanceof Number amount && amount.doubleValue() <= 50
-                ? ToolCallApproverDecision.approve()
-                : ToolCallApproverDecision.escalate("Large transfer"));
-    }
-}
-
-@AiService(named = "banking", tools = BankTools.class)
-interface BankingAssistant {
-
-    Result<String> chat(@MemoryId String id, @UserMessage String message); // <3>
-
-    Result<String> resume(@MemoryId String id, ToolApprovalResponse response); // <4>
-}
-----
+snippet::example.micronaut.aiservice.approval.BankingRules[source="main"]
 
 <1> The policy applies to the AI service named `banking`. A policy without a qualifier applies to every AI service that has none of its own.
 <2> An optional `ToolCallApprover` bean, selected the same way, approves or rejects the calls without a person, or escalates them to the application.
-<3> When a call is escalated, or when there is no approver, the service suspends: `Result.toolApprovalRequest()` returns the calls to approve.
-<4> The application answers with the decisions, for example `request.approveAll()`, and the invocation resumes.
+
+The AI service returns the calls to approve, and has a method that receives the decisions:
+
+snippet::example.micronaut.aiservice.approval.BankingAssistant[source="main"]
+
+<1> When a call is escalated, or when there is no approver, the service suspends: `Result.toolApprovalRequest()` returns the calls to approve.
+<2> The application answers with the decisions, for example `request.approveAll()`, and the invocation resumes.
 
 A service whose tools can require an approval needs a chat memory, a return type that can carry the suspension and a method that resumes it. Several policies (or approvers) without a qualifier are ambiguous, and an AI service that has none of its own then fails to start instead of running the tools without a policy.
 
@@ -110,20 +87,10 @@ A service whose tools can require an approval needs a chat memory, a return type
 
 When a tool fails after others succeeded, LangChain4j can undo what the successful ones did. Declare the action of a tool with `@CompensateFor`, in a bean of the tools of the service:
 
-[source,java]
-----
-@Singleton
-class BookingTools {
-
-    @Tool("Books a flight")
-    String bookFlight(String flight) { ... }
-
-    @CompensateFor("bookFlight") // <1>
-    void cancelFlight(String flight) { ... }
-}
-----
+snippet::example.micronaut.aiservice.compensation.BookingTools[source="main"]
 
 <1> The name of the tool. The method has the parameter types of the tool method, or a single `ToolExecution` parameter, which has the request and the result of the tool.
+<2> When the payment fails, the flights booked by the same invocation are cancelled.
 
 Then enable the compensation for the service:
 

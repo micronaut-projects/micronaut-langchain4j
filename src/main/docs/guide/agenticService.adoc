@@ -163,16 +163,7 @@ snippet::example.micronaut.agentic.TravelSupervisorAgentTest[source=test]
 
 A decision agent answers with a `DecisionModel` instead of a chat model (see <<decisionServices, Decision Services>>), for example to route a request in a workflow. Annotate the method of an agent with both `@Agent` and `@Decide`:
 
-[source,java]
-----
-@AgenticService
-public interface RefundAgent {
-
-    @Agent(description = "Detects the refund requests", outputKey = "refund")
-    @Decide("Is this a refund request?")
-    boolean isRefund(@V("message") String message);
-}
-----
+snippet::example.micronaut.agentic.RefundAgent[source=main]
 
 The agent uses the `DecisionModel` bean named by the `named` member of `@AgenticService`, or named after the agent id (here `refund`), otherwise the default one, unless it declares a `@DecisionModelSupplier`. A `ThresholdProvider` bean only applies when it has one of these names.
 
@@ -207,28 +198,8 @@ LangChain4j's `@A2AClientAgent` invokes a remote agent with the https://a2a-prot
 
 To configure every A2A agent of the application, for example with credentials, declare `A2AClientConfigurator` beans:
 
-[source,java]
-----
-@Singleton
-class A2ACredentials implements A2AClientConfigurator {
-
-    private final TokenService tokens;
-
-    A2ACredentials(TokenService tokens) {
-        this.tokens = tokens;
-    }
-
-    @Override
-    public Map<String, String> agentCardHeaders(A2AClientContext context) { // <1>
-        return Map.of("Authorization", "Bearer " + tokens.token());
-    }
-
-    @Override
-    public Map<String, String> messageHeaders(A2AClientContext context) { // <2>
-        return Map.of("Authorization", "Bearer " + tokens.token());
-    }
-}
-----
+snippet::example.micronaut.agentic.RemoteAgentCredentials[source=main]
 
 <1> The headers of the request for the Agent Card.
-<2> The headers of each message. The context identifies the agent and its URL: check them to send credentials only to the servers they are meant for.
+<2> The headers of each message.
+<3> The configurator applies to every A2A agent: the context identifies the agent and its URL, so that the credentials are only sent to the server they are meant for.
