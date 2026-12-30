@@ -40,6 +40,7 @@ import io.micronaut.context.annotation.Prototype;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.exceptions.BeanContextException;
 import io.micronaut.langchain4j.annotation.AiService;
+import io.micronaut.langchain4j.utils.GuardrailUtils;
 import io.micronaut.runtime.event.annotation.EventListener;
 import jakarta.inject.Named;
 import jakarta.inject.Singleton;
@@ -50,9 +51,12 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -196,6 +200,87 @@ class ToolCallControlsTest {
         IllegalConfigurationException error = assertThrows(IllegalConfigurationException.class,
             () -> registry.getAiServiceTools(Set.of(AmbiguousTools.class)));
         assertTrue(error.getMessage().contains("undoOne") && error.getMessage().contains("undoTwo"), error::getMessage);
+    }
+
+    @Test
+    void theFailureOfACompensatingActionIsReported() {
+        IllegalStateException thrown = assertInstanceOf(IllegalStateException.class, compensationFailure("fail", "{}"));
+        assertEquals("not undone", thrown.getMessage());
+        IllegalStateException future = assertInstanceOf(IllegalStateException.class, compensationFailure("failLater", "{}"));
+        assertEquals("not undone later", future.getMessage());
+        assertNotNull(compensationFailure("count", "{\"amount\":\"many\"}"));
+    }
+
+    @Test
+    void aCompensatingActionWithOtherParametersIsIgnored() {
+        assertNull(failingTool("mismatch").compensatingAction());
+    }
+
+    private AiServiceTool failingTool(String name) {
+        return context.getBean(ToolRegistry.class).getAiServiceTools(Set.of(FailingCompensations.class)).stream()
+            .filter(tool -> tool.toolSpecification().name().equals(name))
+            .findFirst().orElseThrow();
+    }
+
+    private Throwable compensationFailure(String name, String arguments) {
+        CompletableFuture<?> compensation = failingTool(name).compensatingAction().compensate(ToolExecution.builder()
+            .request(ToolExecutionRequest.builder().id("1").name(name).arguments(arguments).build())
+            .result(ToolExecutionResult.builder().resultText("done").build())
+            .invocationContext(InvocationContext.builder().build())
+            .build()).toCompletableFuture();
+        return assertThrows(ExecutionException.class, compensation::get).getCause();
+    }
+
+    @Test
+    void aGuardrailThatIsNotABeanNeedsANoArgumentConstructor() {
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+            () -> GuardrailUtils.resolve(context, UnresolvableGuardrail.class));
+        assertTrue(error.getMessage().contains(UnresolvableGuardrail.class.getName()), error::getMessage);
+    }
+
+    record UnresolvableGuardrail(String name) implements ToolInputGuardrail {
+        @Override
+        public ToolInputGuardrailResult validate(ToolInputGuardrailRequest request) {
+            return success();
+        }
+    }
+
+    @Singleton
+    @Requires(property = "spec.name", value = SPEC_NAME)
+    static class FailingCompensations {
+        @Tool
+        void fail() {
+        }
+
+        @CompensateFor("fail")
+        void undoFail() {
+            throw new IllegalStateException("not undone");
+        }
+
+        @Tool
+        void failLater() {
+        }
+
+        @CompensateFor("failLater")
+        CompletableFuture<Void> undoFailLater() {
+            return CompletableFuture.failedFuture(new IllegalStateException("not undone later"));
+        }
+
+        @Tool
+        void count(int amount) {
+        }
+
+        @CompensateFor("count")
+        void undoCount(int amount) {
+        }
+
+        @Tool
+        void mismatch(int amount) {
+        }
+
+        @CompensateFor("mismatch")
+        void undoMismatch(String other) {
+        }
     }
 
     @Requires(property = "spec.name", value = SPEC_NAME)
