@@ -307,6 +307,26 @@ build = [
 </div>
 </p>
 </div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="paragraph">
+<p>For Scala, set up the Micronaut compiler plugin as described in the <a href="https://micronaut-projects.github.io/micronaut-scala/1.0.0-M4/guide/#buildTools">Micronaut Scala guide</a>, and add <code>micronaut-langchain4j-processor</code> to the compile classpath, for example with the <code>compileOnly</code> configuration in Gradle. The Micronaut compiler plugin for Scala loads processors from there instead of from an annotation processor path. The processors also need their own runtime dependencies there. With Gradle, make the compile classpath include them:</p>
+</div>
+<div class="listingblock">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">configurations.compileClasspath {
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+    }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>Add the other annotation processors in this guide in the same way.</p>
+</div>
+</div>
+</div>
 <div class="paragraph">
 <p>Then the core module:</p>
 </div>
@@ -638,6 +658,26 @@ interface AsyncFriend {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.reactive
+
+import dev.langchain4j.service.SystemMessage
+import io.micronaut.langchain4j.annotation.AiService
+import org.reactivestreams.Publisher
+
+import java.util.concurrent.CompletableFuture
+
+@AiService
+trait AsyncFriend:
+
+  @SystemMessage(Array("You are a good friend of mine. Answer using slang."))
+  def chat(userMessage: String): CompletableFuture[String] // <b class="conum">(1)</b>
+
+  @SystemMessage(Array("You are a good friend of mine. Answer using slang."))
+  def stream(userMessage: String): Publisher[String] // <b class="conum">(2)</b></code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -785,6 +825,21 @@ interface Friend {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="title">Defining <code>@AiService</code> interfaces</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice
+
+import dev.langchain4j.service.SystemMessage
+import io.micronaut.langchain4j.annotation.AiService
+
+@AiService // <b class="conum">(1)</b>
+trait Friend:
+
+  @SystemMessage(Array("You are a good friend of mine. Answer using slang.")) // <b class="conum">(2)</b>
+  def chat(userMessage: String): String</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -796,6 +851,22 @@ interface Friend {
 <td>Use Langchain4j annotations like <code>@SystemMessage</code></td>
 </tr>
 </table>
+</div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+In Scala, an AI service is a trait. LangChain4j reads its Java signature, so use Java types there, such as <code>java.util.List</code> instead of Scala&#8217;s <code>List</code>.
+</td>
+</tr>
+</table>
+</div>
+</div>
 </div>
 <div class="admonitionblock note lang-python">
 <table>
@@ -931,6 +1002,31 @@ class AiServiceTest implements OllamaTestPropertyProvider {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="title">Calling <code>@AiService</code> definitions</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice
+
+import dev.langchain4j.model.chat.ChatModel
+import io.micronaut.langchain4j.testutils.OllamaTestPropertyProvider
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.{Test, TestInstance}
+import org.testcontainers.junit.jupiter.Testcontainers
+
+@Testcontainers(disabledWithoutDocker = true)
+@MicronautTest(startApplication = false)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class AiServiceTest extends OllamaTestPropertyProvider:
+
+  @Test
+  def testAiService(friend: Friend, languageModel: ChatModel): Unit =
+    val result = friend.chat("Hello")
+
+    assertNotNull(result)
+    assertNotNull(languageModel)</code></pre>
+</div>
+</div>
 <div class="sect2">
 <h3 id="_retrieval_augmented_generation">Retrieval Augmented Generation</h3>
 <div class="paragraph">
@@ -1013,6 +1109,22 @@ import io.micronaut.langchain4j.annotation.AiService
 interface Expert {
     Result&lt;String&gt; ask(String question) // <b class="conum">(2)</b>
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">Defining an <code>@AiService</code> that returns <code>Result&lt;String&gt;</code></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.rag
+
+import dev.langchain4j.service.Result
+import io.micronaut.context.annotation.Requires
+import io.micronaut.langchain4j.annotation.AiService
+
+@Requires(property = "spec.name", value = "RagTest")
+@AiService // <b class="conum">(1)</b>
+trait Expert:
+
+  def ask(question: String): Result[String] // <b class="conum">(2)</b></code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -1137,6 +1249,31 @@ class RetrievalFactory {
             .build()
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">Declaring a <code>ContentRetriever</code> bean</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.rag
+
+import dev.langchain4j.data.segment.TextSegment
+import dev.langchain4j.model.embedding.EmbeddingModel
+import dev.langchain4j.rag.content.retriever.{ContentRetriever, EmbeddingStoreContentRetriever}
+import dev.langchain4j.store.embedding.EmbeddingStore
+import io.micronaut.context.annotation.{Factory, Requires}
+import jakarta.inject.Singleton
+
+@Requires(property = "spec.name", value = "RagTest")
+@Factory
+class RetrievalFactory:
+
+  @Singleton // <b class="conum">(1)</b>
+  def contentRetriever(embeddingStore: EmbeddingStore[TextSegment], embeddingModel: EmbeddingModel): ContentRetriever = // <b class="conum">(2)</b>
+    EmbeddingStoreContentRetriever.builder()
+      .embeddingStore(embeddingStore)
+      .embeddingModel(embeddingModel)
+      .maxResults(3)
+      .build()</code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -1295,6 +1432,44 @@ class RagTest implements OllamaTestPropertyProvider {
         assertTrue(result.sources().any { it.textSegment().text() == fact.text() }) // <b class="conum">(3)</b>
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">Retrieved content reaches the model and the result</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.rag
+
+import dev.langchain4j.data.segment.TextSegment
+import dev.langchain4j.model.embedding.EmbeddingModel
+import dev.langchain4j.store.embedding.EmbeddingStore
+import io.micronaut.context.annotation.Property
+import io.micronaut.langchain4j.testutils.OllamaTestPropertyProvider
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.{assertNotNull, assertTrue}
+import org.junit.jupiter.api.{Test, TestInstance}
+import org.testcontainers.junit.jupiter.Testcontainers
+
+import scala.jdk.CollectionConverters.*
+
+@Property(name = "spec.name", value = "RagTest")
+@Testcontainers(disabledWithoutDocker = true)
+@MicronautTest(startApplication = false)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class RagTest extends OllamaTestPropertyProvider:
+
+  @Test
+  def retrievedContentIsPassedToTheModel(
+    expert: Expert,
+    embeddingStore: EmbeddingStore[TextSegment],
+    embeddingModel: EmbeddingModel
+  ): Unit =
+    val fact = TextSegment.from("Micronaut LangChain4j integrates LangChain4j with the Micronaut framework.")
+    embeddingStore.add(embeddingModel.embed(fact).content(), fact) // <b class="conum">(1)</b>
+
+    val result = expert.ask("What does Micronaut LangChain4j do?") // <b class="conum">(2)</b>
+
+    assertNotNull(result.content())
+    assertTrue(result.sources().asScala.exists(_.textSegment().text() == fact.text())) // <b class="conum">(3)</b></code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -1925,6 +2100,31 @@ interface PictureDescriber {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.multimodal
+
+import dev.langchain4j.service.{SystemMessage, UserMessage, V}
+import io.micronaut.langchain4j.annotation.{AiService, ImageUrl, PdfUrl}
+
+import java.net.URI
+
+@AiService
+trait PictureDescriber:
+
+  @SystemMessage(Array("You describe pictures for visually impaired people"))
+  def describe(
+    @UserMessage question: String,
+    @UserMessage @ImageUrl picture: String // <b class="conum">(1)</b>
+  ): String
+
+  @UserMessage(Array("Summarize the {{topic}} of this document"))
+  def summarize(
+    @V("topic") topic: String,
+    @UserMessage @PdfUrl document: URI // <b class="conum">(2)</b>
+  ): String</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -2186,6 +2386,57 @@ class PictureDescriberTest {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.multimodal
+
+import dev.langchain4j.data.message.{AiMessage, ImageContent, PdfFileContent, TextContent, UserMessage}
+import dev.langchain4j.model.chat.ChatModel
+import dev.langchain4j.model.chat.request.ChatRequest
+import dev.langchain4j.model.chat.response.ChatResponse
+import io.micronaut.context.annotation.{Primary, Property, Requires}
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import jakarta.inject.Singleton
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+import java.net.URI
+import scala.jdk.CollectionConverters.*
+
+@Property(name = "spec.name", value = "PictureDescriberTest")
+@Property(name = "langchain4j.ollama.enabled", value = "false")
+@MicronautTest(startApplication = false)
+class PictureDescriberTest:
+
+  @Test
+  def sendsThePicture(describer: PictureDescriber): Unit =
+    assertEquals("text:What is it?|image:https://example.com/cat.png",
+      describer.describe("What is it?", "https://example.com/cat.png"))
+
+  @Test
+  def sendsTheDocument(describer: PictureDescriber): Unit =
+    assertEquals("text:Summarize the risks of this document|pdf:https://example.com/report.pdf",
+      describer.summarize("risks", URI.create("https://example.com/report.pdf")))
+
+/**
+ * Answers with the contents of the user message.
+ */
+@Singleton
+@Primary
+@Requires(property = "spec.name", value = "PictureDescriberTest")
+class EchoChatModel extends ChatModel:
+
+  override def doChat(request: ChatRequest): ChatResponse =
+    val message = request.messages().getLast.asInstanceOf[UserMessage]
+    val described = message.contents().asScala.map {
+      case text: TextContent =&gt; s"text:${text.text()}"
+      case image: ImageContent =&gt; s"image:${image.image().url()}"
+      case pdf: PdfFileContent =&gt; s"pdf:${pdf.pdfFile().url()}"
+      case content =&gt; content.`type`().name()
+    }.mkString("|")
+    ChatResponse.builder().aiMessage(AiMessage.from(described)).build()</code></pre>
+</div>
+</div>
 </div>
 <div class="sect2">
 <h3 id="_customizing_ai_services">Customizing AI Services</h3>
@@ -2249,6 +2500,20 @@ interface Concierge {
     @SystemMessage("You are the concierge of a hotel.")
     String ask(String question)
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.customizer
+
+import dev.langchain4j.service.SystemMessage
+import io.micronaut.langchain4j.annotation.AiService
+
+@AiService
+trait Concierge:
+
+  @SystemMessage(Array("You are the concierge of a hotel."))
+  def ask(question: String): String</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -2333,6 +2598,23 @@ class ConciergeCustomizer implements AiServiceCustomizer&lt;Concierge&gt; { // <
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.customizer
+
+import io.micronaut.langchain4j.aiservices.{AiServiceCreationContext, AiServiceCustomizer}
+import jakarta.inject.Singleton
+
+import java.util.function.UnaryOperator
+
+@Singleton
+class ConciergeCustomizer extends AiServiceCustomizer[Concierge]: // <b class="conum">(1)</b>
+
+  override def customize(creationContext: AiServiceCreationContext[Concierge]): Unit =
+    val transformer: UnaryOperator[String] = systemMessage =&gt; s"$systemMessage Keep your answers short."
+    creationContext.aiServices().systemMessageTransformer(transformer) // <b class="conum">(2)</b></code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -2414,6 +2696,20 @@ interface ModeratedAssistant {
     @Moderate // <b class="conum">(1)</b>
     String chat(String userMessage)
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.moderation
+
+import dev.langchain4j.service.Moderate
+import io.micronaut.langchain4j.annotation.AiService
+
+@AiService
+trait ModeratedAssistant:
+
+  @Moderate // <b class="conum">(1)</b>
+  def chat(userMessage: String): String</code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -2672,6 +2968,25 @@ interface GreeterAgent {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.agentic
+
+import dev.langchain4j.agentic.Agent
+import dev.langchain4j.service.{UserMessage, V}
+import io.micronaut.langchain4j.agentic.annotation.AgenticService
+
+/**
+ * Minimal typed Agentic service used by the test-suite to validate Micronaut integration.
+ */
+@AgenticService
+trait GreeterAgent:
+
+  @UserMessage(Array("Say hello to {{name}}"))
+  @Agent(description = "Greets a person by name")
+  def greet(@V("name") name: String): String</code></pre>
+</div>
+</div>
 <div class="sect3">
 <h4 id="_usage_in_tests">Usage in tests</h4>
 <div class="listingblock multi-language-sample">
@@ -2758,6 +3073,24 @@ class AgenticServiceTest {
         assertNotNull(result)
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.agentic
+
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.{Test, TestInstance}
+
+@MicronautTest(startApplication = false, environments = Array("agentic-test"))
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class AgenticServiceTest:
+
+  @Test
+  def testAgenticGreeter(agent: GreeterAgent): Unit =
+    val result = agent.greet("John")
+    assertNotNull(result)</code></pre>
 </div>
 </div>
 </div>
@@ -2914,6 +3247,34 @@ interface EveningPlannerAgent {
     )
     String plan(@V("topic") String topic)
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.agentic
+
+import dev.langchain4j.agentic.declarative.SequenceAgent
+import dev.langchain4j.service.V
+import io.micronaut.langchain4j.agentic.annotation.AgenticService
+
+/**
+ * Declarative sequence workflow inspired by the "EveningPlannerAgent" example.
+ * This agent coordinates sub-agents and produces a final "plan" output.
+ */
+@AgenticService(outputKey = "plan")
+trait EveningPlannerAgent:
+
+  // Declarative sequence workflow definition (no method body needed)
+  @SequenceAgent(
+    subAgents = Array(
+      classOf[TravelRecommenderAgent],
+      classOf[RecipeAdvisorAgent],
+      classOf[PlanSynthesizerAgent]
+    ),
+    outputKey = "plan",
+    name = "planEvening"
+  )
+  def plan(@V("topic") topic: String): String</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -3299,6 +3660,86 @@ class ParallelPlanningAgentTest {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.agentic
+
+import dev.langchain4j.agentic.Agent
+import dev.langchain4j.agentic.declarative.{Output, ParallelAgent, ParallelExecutor}
+import dev.langchain4j.service.{UserMessage, V}
+import io.micronaut.langchain4j.agentic.annotation.AgenticService
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.{Test, TestInstance}
+
+import java.util.concurrent.{Executor, ForkJoinPool}
+import scala.annotation.static
+
+/**
+ * Validates declarative ParallelAgent workflow wiring through @AgenticService.
+ * Ensures Micronaut DI correctly builds the agentic system and executes the parallel plan.
+ */
+@MicronautTest(startApplication = false, environments = Array("agentic-test"))
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class ParallelPlanningAgentTest:
+
+  @Test
+  def testDeclarativeParallel(agent: EveningPlanner): Unit =
+    val plan = agent.plan("jazz", "romantic")
+    assertEquals("Play: agentic test response | Menu: agentic test response", plan)
+
+@AgenticService
+trait MusicPlanner:
+
+  @UserMessage(Array("""
+    Choose a band which plays music in the {{style}} style.
+    Answer with the name of the band only: no details, no explanation.
+    """))
+  @Agent(outputKey = "band")
+  def suggestBand(@V("style") style: String): String
+
+@AgenticService
+trait DinnerPlanner:
+
+  @UserMessage(Array("""
+    Choose a menu for dinner for the following mood: {{mood}}
+    Answer with the menu only: no details, no explanations.
+    """))
+  @Agent(outputKey = "menu")
+  def suggestMenu(@V("mood") mood: String): String
+
+/**
+ * Demonstrates declarative ParallelAgent orchestration using Micronaut DI.
+ */
+@AgenticService(outputKey = "plan")
+trait EveningPlanner:
+
+  @ParallelAgent(
+    subAgents = Array(
+      classOf[MusicPlanner],
+      classOf[DinnerPlanner]
+    ),
+    outputKey = "plan",
+    name = "planEvening"
+  )
+  def plan(@V("style") style: String, @V("mood") mood: String): String
+
+object EveningPlanner:
+
+  // Use a shared executor for parallel execution
+  @static
+  @ParallelExecutor
+  def executor(): Executor = ForkJoinPool.commonPool()
+
+  // Aggregate the parallel outputs into a single "plan" string
+  @static
+  @Output
+  def aggregate(@V("band") band: String, @V("menu") menu: String): String =
+    val play = Option(band).map(_.trim).filter(_.nonEmpty).map(b =&gt; s"Play: $b")
+    val eat = Option(menu).map(_.trim).filter(_.nonEmpty).map(m =&gt; s"Menu: $m")
+    (play ++ eat).mkString(" | ")</code></pre>
+</div>
+</div>
 <div class="paragraph">
 <p>Loop example with customization via a listener</p>
 </div>
@@ -3523,6 +3964,57 @@ interface LoopingPlannerAgent {
         }
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.agentic
+
+import dev.langchain4j.agentic.Agent
+import dev.langchain4j.agentic.declarative.LoopAgent
+import dev.langchain4j.agentic.workflow.LoopAgentService
+import dev.langchain4j.service.{UserMessage, V}
+import io.micronaut.context.annotation.Requires
+import io.micronaut.context.event.{BeanCreatedEvent, BeanCreatedEventListener}
+import io.micronaut.langchain4j.agentic.annotation.AgenticService
+import jakarta.inject.Singleton
+
+/**
+ * Demonstrates declarative LoopAgent orchestration using Micronaut DI.
+ */
+@AgenticService(outputKey = "translation")
+trait LoopingPlannerAgent:
+
+  @LoopAgent(
+    subAgents = Array(classOf[LoopingPlannerAgent.TranslatorAgent]),
+    outputKey = "text",
+    maxIterations = 4
+  )
+  def translatesInLoop(@V("text") text: String): String
+
+object LoopingPlannerAgent:
+
+  trait TranslatorAgent:
+
+    @UserMessage(Array("""
+      You are a translator.
+      If the text is in English, translate to French.
+      If the text is in French, translate to German.
+      If the text is in German, translate to Spanish.
+      Translate this: "{{text}}". Answer with the translation only, no explanations, no details.
+      """))
+    @Agent(outputKey = "text")
+    def translate(@V("text") text: String): String
+
+  @Singleton
+  @Requires(property = "spec.name", value = "LoopingPlannerAgentTest")
+  class LoopBuilderListener extends BeanCreatedEventListener[LoopAgentService[?]]:
+
+    override def onCreated(event: BeanCreatedEvent[LoopAgentService[?]]): LoopAgentService[?] =
+      val builder = event.getBean
+      // Before the limit of iterations is reached
+      builder.exitCondition((scope, index) =&gt; index == 3)
+      builder</code></pre>
 </div>
 </div>
 </div>
@@ -3871,6 +4363,26 @@ class SupportAgentBuilderListener implements BeanCreatedEventListener&lt;AgentBu
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.agentic
+
+import dev.langchain4j.agentic.agent.AgentBuilder
+import io.micronaut.context.annotation.Requires
+import io.micronaut.context.event.{BeanCreatedEvent, BeanCreatedEventListener}
+import jakarta.inject.Singleton
+
+@Singleton
+@Requires(env = Array("agentic-docs"))
+class SupportAgentBuilderListener extends BeanCreatedEventListener[AgentBuilder[?, ?]]:
+
+  override def onCreated(event: BeanCreatedEvent[AgentBuilder[?, ?]]): AgentBuilder[?, ?] =
+    val builder = event.getBean
+    builder.name("customer-support-agent")
+    builder.outputKey("supportResponse")
+    builder</code></pre>
+</div>
+</div>
 <div class="paragraph">
 <p>Workflow builders can be customized the same way. This example changes the loop exit condition for all <code>LoopAgentService</code> builders created by the agentic integration:</p>
 </div>
@@ -3959,6 +4471,25 @@ class LoopAgentServiceListener implements BeanCreatedEventListener&lt;LoopAgentS
         builder
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.agentic
+
+import dev.langchain4j.agentic.workflow.LoopAgentService
+import io.micronaut.context.annotation.Requires
+import io.micronaut.context.event.{BeanCreatedEvent, BeanCreatedEventListener}
+import jakarta.inject.Singleton
+
+@Singleton
+@Requires(env = Array("agentic-docs"))
+class LoopAgentServiceListener extends BeanCreatedEventListener[LoopAgentService[?]]:
+
+  override def onCreated(event: BeanCreatedEvent[LoopAgentService[?]]): LoopAgentService[?] =
+    val builder = event.getBean
+    builder.exitCondition((scope, iteration) =&gt; iteration &gt;= 3)
+    builder</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -4080,6 +4611,32 @@ interface TravelSupervisorAgent {
     )
     String organize(@V("request") String request)
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.agentic
+
+import dev.langchain4j.agentic.declarative.SupervisorAgent
+import dev.langchain4j.agentic.supervisor.SupervisorResponseStrategy
+import dev.langchain4j.service.V
+import io.micronaut.langchain4j.agentic.annotation.AgenticService
+
+/**
+ * A supervisor agent: the chat model plans which sub-agent to invoke next until the request is addressed.
+ */
+@AgenticService
+trait TravelSupervisorAgent:
+
+  @SupervisorAgent(
+    subAgents = Array(
+      classOf[TravelRecommenderAgent],
+      classOf[RecipeAdvisorAgent]
+    ),
+    responseStrategy = SupervisorResponseStrategy.SUMMARY,
+    maxAgentsInvocations = 5
+  )
+  def organize(@V("request") request: String): String</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -4309,6 +4866,56 @@ class TravelSupervisorAgentTest {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.agentic
+
+import dev.langchain4j.data.message.{AiMessage, SystemMessage, UserMessage}
+import dev.langchain4j.model.chat.ChatModel
+import dev.langchain4j.model.chat.request.ChatRequest
+import dev.langchain4j.model.chat.response.ChatResponse
+import io.micronaut.context.annotation.{Primary, Property, Requires}
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import jakarta.inject.Singleton
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+import scala.jdk.CollectionConverters.*
+
+@Property(name = "langchain4j.ollama.enabled", value = "false")
+@MicronautTest(startApplication = false, environments = Array("supervisor-test"))
+class TravelSupervisorAgentTest:
+
+  @Test
+  def supervisorInvokesTheSubAgents(supervisor: TravelSupervisorAgent): Unit =
+    assertEquals("Visit Italy and cook a pizza", supervisor.organize("I love jazz, plan my holidays"))
+
+/**
+ * Plays the planner of the supervisor: recommends a country, then a recipe, then answers.
+ */
+@Singleton
+@Primary
+@Requires(env = Array("supervisor-test"))
+class ScriptedPlannerChatModel extends ChatModel:
+
+  override def doChat(request: ChatRequest): ChatResponse =
+    val user = request.messages().getLast.asInstanceOf[UserMessage].singleText()
+    val planner = request.messages().asScala.exists {
+      case system: SystemMessage =&gt; system.text().contains("planner")
+      case _ =&gt; false
+    }
+    val text =
+      if !planner then
+        if user.contains("travel expert") then "Italy" else "Italy - Pizza"
+      else if user.contains("'Italy - Pizza'") then
+        """{"agentName": "done", "arguments": {"response": "Visit Italy and cook a pizza"}}"""
+      else if user.contains("'Italy'") then
+        """{"agentName": "suggestRecipe", "arguments": {"country": "Italy"}}"""
+      else
+        """{"agentName": "recommendCountry", "arguments": {"topic": "jazz"}}"""
+    ChatResponse.builder().aiMessage(AiMessage.from(text)).build()</code></pre>
+</div>
+</div>
 </div>
 <div class="sect2">
 <h3 id="agenticSuppliers">Supplier methods</h3>
@@ -4533,6 +5140,41 @@ interface WorldClockAgent {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.agentic
+
+import dev.langchain4j.agentic.declarative.{McpClientAgent, McpClientSupplier, SequenceAgent}
+import dev.langchain4j.mcp.client.McpClient
+import dev.langchain4j.service.V
+import io.micronaut.context.annotation.Requires
+import io.micronaut.langchain4j.agentic.annotation.AgenticService
+import jakarta.inject.Named
+
+import scala.annotation.static
+
+/**
+ * A workflow whose sub-agent calls a tool of an MCP server through a Micronaut MCP client bean.
+ */
+@Requires(beans = Array(classOf[McpClient]))
+@AgenticService
+trait WorldClockAgent:
+
+  @SequenceAgent(outputKey = "time", subAgents = Array(classOf[CurrentTimeAgent]))
+  def time(@V("zone") zone: String): String
+
+trait CurrentTimeAgent:
+
+  @McpClientAgent(toolName = "current-time", outputKey = "time") // <b class="conum">(1)</b>
+  def currentTime(@V("zone") zone: String): String
+
+object CurrentTimeAgent:
+
+  @static
+  @McpClientSupplier
+  def mcpClient(@Named("time-server") mcpClient: McpClient): McpClient = mcpClient // <b class="conum">(2)</b></code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -4544,6 +5186,22 @@ interface WorldClockAgent {
 <td>The Micronaut MCP client bean named <code>time-server</code>, configured under <code>micronaut.mcp.client.http.time-server</code> (see <a href="#tools">Tools</a> for an MCP client configuration).</td>
 </tr>
 </table>
+</div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+In Scala, declare the static methods of an agent, such as the <code>@McpClientSupplier</code> method above, in the companion object of the trait and annotate them with <code>scala.annotation.static</code>.
+</td>
+</tr>
+</table>
+</div>
+</div>
 </div>
 <div class="admonitionblock note lang-python">
 <table>
@@ -4739,6 +5397,30 @@ class TalkRecommendation {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="title">A structured output type</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.structured
+
+import com.fasterxml.jackson.annotation.JsonPropertyDescription
+import io.micronaut.jsonschema.JsonSchema
+import io.micronaut.serde.annotation.Serdeable
+
+/**
+ * A conference talk recommended to an attendee.
+ */
+@JsonSchema // <b class="conum">(1)</b>
+@Serdeable
+case class TalkRecommendation(
+  @JsonPropertyDescription("The title of the talk")
+  title: String,
+  @JsonPropertyDescription("Why the talk matches the interests of the attendee")
+  reason: String,
+  @JsonPropertyDescription("How well the talk matches the interests, from 1 to 5")
+  score: Int
+)</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -4758,6 +5440,22 @@ The Groovy compiler does not keep the Groovydoc of the classes, so set the descr
 </td>
 </tr>
 </table>
+</div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+In Scala, the description of the type comes from its Scaladoc. Describe the properties of a case class with <code>@JsonPropertyDescription</code>. LangChain4j parses the answer of the model with Jackson, which cannot construct a case class, so annotate the case class with <code>@Serdeable</code> and add the <code>micronaut-langchain4j-serde</code> module (see <a href="#serde">Micronaut Serialization</a>).
+</td>
+</tr>
+</table>
+</div>
+</div>
 </div>
 <div class="admonitionblock note lang-python">
 <table>
@@ -4871,6 +5569,27 @@ interface TalkAdvisor {
     @SystemMessage("You recommend conference talks to attendees.")
     List&lt;TalkRecommendation&gt; shortlist(String interests) // <b class="conum">(2)</b>
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">An <code>@AiService</code> returning structured outputs</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.structured
+
+import dev.langchain4j.service.SystemMessage
+import example.structured.TalkRecommendation
+import io.micronaut.langchain4j.annotation.AiService
+
+import java.util.List as JList
+
+@AiService
+trait TalkAdvisor:
+
+  @SystemMessage(Array("You recommend conference talks to attendees."))
+  def recommend(interests: String): TalkRecommendation // <b class="conum">(1)</b>
+
+  @SystemMessage(Array("You recommend conference talks to attendees."))
+  def shortlist(interests: String): JList[TalkRecommendation] // <b class="conum">(2)</b></code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -5095,6 +5814,58 @@ class StructuredOutputTest {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="title">Checking the schema received by the model</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.structured
+
+import dev.langchain4j.model.chat.request.json.{JsonArraySchema, JsonObjectSchema}
+import example.structured.TalkRecommendation
+import io.micronaut.langchain4j.jsonschema.StructuredOutputSchemaProvider
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import jakarta.inject.Inject
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+import scala.jdk.CollectionConverters.*
+
+@MicronautTest(startApplication = false, environments = Array("structured-output"))
+class StructuredOutputTest:
+
+  @Inject
+  var talkAdvisor: TalkAdvisor = null
+
+  @Inject
+  var chatModel: StructuredOutputChatModel = null
+
+  @Inject
+  var schemaProvider: StructuredOutputSchemaProvider = null
+
+  @Test
+  def sendsTheGeneratedSchema(): Unit =
+    val recommendation = talkAdvisor.recommend("LLMs and Java") // <b class="conum">(1)</b>
+
+    assertEquals(TalkRecommendation("Structured outputs", "You like LLMs", 5), recommendation)
+    val schema = chatModel.lastRequest.get.responseFormat().jsonSchema() // <b class="conum">(2)</b>
+    assertEquals("TalkRecommendation", schema.name())
+    assertEquals(schemaProvider.findSchema(classOf[TalkRecommendation]).orElseThrow(), schema.rootElement()) // <b class="conum">(3)</b>
+
+    val root = schema.rootElement().asInstanceOf[JsonObjectSchema]
+    assertEquals("A conference talk recommended to an attendee.", root.description())
+    assertEquals(Set("title", "reason", "score"), root.properties().keySet().asScala)
+    assertEquals("Why the talk matches the interests of the attendee", root.properties().get("reason").description())
+
+  @Test
+  def sendsTheGeneratedSchemaOfListElements(): Unit =
+    val shortlist = talkAdvisor.shortlist("LLMs and Java")
+
+    assertEquals(List(TalkRecommendation("Structured outputs", "You like LLMs", 5)), shortlist.asScala.toList)
+    val schema = chatModel.lastRequest.get.responseFormat().jsonSchema()
+    assertEquals("List_of_TalkRecommendation", schema.name())
+    val values = schema.rootElement().asInstanceOf[JsonObjectSchema].properties().get("values").asInstanceOf[JsonArraySchema]
+    assertEquals(schemaProvider.findSchema(classOf[TalkRecommendation]).orElseThrow(), values.items())</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -5281,6 +6052,23 @@ interface EvaluatingFriend {
 </div>
 </div>
 <div class="listingblock multi-language-sample">
+<div class="title">Defining an <code>@AiService</code> that returns <code>Result&lt;String&gt;</code></div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.evaluation
+
+import dev.langchain4j.service.{Result, SystemMessage}
+import io.micronaut.context.annotation.Requires
+import io.micronaut.langchain4j.annotation.AiService
+
+@Requires(property = "spec.name", value = "AiServiceEvaluationExample")
+@AiService
+trait EvaluatingFriend:
+
+  @SystemMessage(Array("You are a good friend of mine. Answer using slang."))
+  def chat(userMessage: String): Result[String]</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
 <div class="title">Evaluating an AI service response</div>
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">package example.micronaut.aiservice.evaluation;
@@ -5428,6 +6216,38 @@ class AiServiceEvaluationExample implements OllamaTestPropertyProvider {
         assertFalse(evaluation.feedback().isBlank())
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="title">Evaluating an AI service response</div>
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.evaluation
+
+import dev.langchain4j.model.chat.ChatModel
+import io.micronaut.context.annotation.Property
+import io.micronaut.langchain4j.evaluation.{EvaluationRequest, RelevancyEvaluator}
+import io.micronaut.langchain4j.testutils.OllamaTestPropertyProvider
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import org.junit.jupiter.api.Assertions.{assertFalse, assertNotNull}
+import org.junit.jupiter.api.{Test, TestInstance}
+import org.testcontainers.junit.jupiter.Testcontainers
+
+@Property(name = "spec.name", value = "AiServiceEvaluationExample")
+@Testcontainers(disabledWithoutDocker = true)
+@MicronautTest(startApplication = false)
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class AiServiceEvaluationExample extends OllamaTestPropertyProvider:
+
+  @Test
+  def evaluatesAiServiceResponse(friend: EvaluatingFriend, chatModel: ChatModel): Unit =
+    val userText = "Reply with exactly: Micronaut is a JVM framework."
+    val response = friend.chat(userText)
+
+    val evaluator = RelevancyEvaluator(chatModel)
+    val evaluation = evaluator.evaluate(EvaluationRequest.from(userText, response))
+
+    assertNotNull(evaluation)
+    assertFalse(evaluation.feedback().isBlank)</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -5712,6 +6532,56 @@ class SupportAssistantEvaluationTest {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.testing
+
+import dev.langchain4j.model.chat.ChatModel
+import io.micronaut.context.annotation.{Bean, Factory, Primary, Property, Requires}
+import io.micronaut.langchain4j.evaluation.RelevancyEvaluator
+import io.micronaut.langchain4j.test.EvaluationAssertions.assertPasses
+import io.micronaut.langchain4j.test.{EvaluationSample, EvaluationSamplesSource, ScriptedChatModel}
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import jakarta.inject.{Inject, Named}
+import org.junit.jupiter.params.ParameterizedTest
+
+@Property(name = "spec.name", value = "SupportAssistantEvaluationTest")
+@Property(name = "langchain4j.ollama.enabled", value = "false")
+@Property(name = "langchain4j.evaluation.chat-model", value = "judge") // <b class="conum">(1)</b>
+@MicronautTest(startApplication = false)
+class SupportAssistantEvaluationTest:
+
+  @Inject
+  var assistant: SupportAssistant = null
+
+  @Inject
+  var relevancy: RelevancyEvaluator = null // <b class="conum">(2)</b>
+
+  @ParameterizedTest
+  @EvaluationSamplesSource("samples/support.yml") // <b class="conum">(3)</b>
+  def answersEachSample(sample: EvaluationSample): Unit =
+    val answer = assistant.answer(sample.input())
+
+    assertPasses(sample, relevancy.evaluate(sample.request(answer))) // <b class="conum">(4)</b>
+
+@Factory
+@Requires(property = "spec.name", value = "SupportAssistantEvaluationTest")
+class Models:
+
+  @Bean
+  @Primary
+  def assistantModel(): ChatModel = // <b class="conum">(5)</b>
+    ScriptedChatModel.builder()
+      .whenUserMessageContains("native").respond("Yes, with GraalVM.")
+      .otherwise("Micronaut is a JVM framework for microservices.")
+      .build()
+
+  @Bean
+  @Named("judge")
+  def judge(): ChatModel =
+    ScriptedChatModel.respondingWith("PASS\nThe answer is relevant.")</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -5848,6 +6718,23 @@ class LegalDocumentTools {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.tools
+
+import dev.langchain4j.agent.tool.Tool
+import jakarta.inject.Singleton
+
+import java.time.LocalDate
+
+@Singleton // <b class="conum">(1)</b>
+class LegalDocumentTools:
+
+  @Tool(Array("Returns the last time the PRIVACY document was updated")) // <b class="conum">(2)</b>
+  def lastUpdatePrivacy(): LocalDate =
+    LocalDate.of(2013, 3, 9) // <b class="conum">(3)</b></code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -5918,6 +6805,18 @@ import io.micronaut.langchain4j.annotation.AiService
 interface CompanyBot {
     String ask(String question)
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.tools
+
+import io.micronaut.langchain4j.annotation.AiService
+
+@AiService(tools = Array(classOf[LegalDocumentTools]))
+trait CompanyBot:
+
+  def ask(question: String): String</code></pre>
 </div>
 </div>
 <div class="admonitionblock note lang-python">
@@ -6065,6 +6964,31 @@ class WeatherToolProvider implements ToolProvider {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.tools
+
+import dev.langchain4j.agent.tool.ToolSpecification
+import dev.langchain4j.service.tool.{ToolExecutor, ToolProvider, ToolProviderRequest, ToolProviderResult}
+import jakarta.inject.{Named, Singleton}
+
+@Singleton
+@Named("weather") // <b class="conum">(1)</b>
+class WeatherToolProvider extends ToolProvider:
+
+  private val forecast = ToolSpecification.builder()
+    .name("forecast")
+    .description("Returns the weather forecast")
+    .build()
+
+  private val forecastExecutor: ToolExecutor = (toolRequest, memoryId) =&gt; "sunny"
+
+  override def provideTools(request: ToolProviderRequest): ToolProviderResult = // <b class="conum">(2)</b>
+    ToolProviderResult.builder()
+      .add(forecast, forecastExecutor)
+      .build()</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -6128,6 +7052,18 @@ import io.micronaut.langchain4j.annotation.AiService
 interface WeatherAssistant {
     String ask(String question)
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.tools
+
+import io.micronaut.langchain4j.annotation.AiService
+
+@AiService(toolProviders = Array("weather")) // <b class="conum">(1)</b>
+trait WeatherAssistant:
+
+  def ask(question: String): String</code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -6460,6 +7396,18 @@ interface GitHubAssistant {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.mcp
+
+import io.micronaut.langchain4j.annotation.AiService
+
+@AiService(mcpClients = Array("github")) // <b class="conum">(1)</b>
+trait GitHubAssistant:
+
+  def ask(question: String): String</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -6571,6 +7519,25 @@ class PromptInjectionGuard implements InputGuardrail {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.guardrails
+
+import dev.langchain4j.guardrail.{InputGuardrail, InputGuardrailRequest, InputGuardrailResult}
+import jakarta.inject.Singleton
+
+import java.util.Locale
+
+@Singleton // <b class="conum">(1)</b>
+class PromptInjectionGuard extends InputGuardrail:
+
+  override def validate(request: InputGuardrailRequest): InputGuardrailResult = // <b class="conum">(2)</b>
+    if request.userMessage().singleText().toLowerCase(Locale.ROOT).contains("ignore previous instructions") then
+      fatal("Possible prompt injection") // <b class="conum">(3)</b>
+    else
+      success()</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -6649,6 +7616,20 @@ interface GuardedAssistant {
     @InputGuardrails(PromptInjectionGuard) // <b class="conum">(1)</b>
     String chat(String userMessage)
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.guardrails
+
+import dev.langchain4j.service.guardrail.InputGuardrails
+import io.micronaut.langchain4j.annotation.AiService
+
+@AiService
+trait GuardedAssistant:
+
+  @InputGuardrails(Array(classOf[PromptInjectionGuard])) // <b class="conum">(1)</b>
+  def chat(userMessage: String): String</code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -6860,6 +7841,22 @@ build = [
 </div>
 </p>
 </div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+Scala case classes are not Java records, so they are not imported automatically: annotate them with <code>@Serdeable</code>.
+</td>
+</tr>
+</table>
+</div>
+</div>
+</div>
 <div class="paragraph">
 <p>The other types are still mapped by Micronaut Serialization: with their introspection when they are <code>@Introspected</code>, and otherwise with an introspection that <code>micronaut-reflection</code> builds reflectively from their fields, of any visibility, and their accessors, as LangChain4j&#8217;s Jackson mapping does. Enable the <code>DEBUG</code> level of the <code>io.micronaut.langchain4j.serde</code> logger to see the types mapped reflectively. Jackson annotations (<code>@JsonProperty</code>, <code>@JsonCreator</code>, &#8230;&#8203;) are only honoured on the types with a compile-time introspection: Micronaut Serialization maps them onto the introspection when it is generated.</p>
 </div>
@@ -6975,6 +7972,23 @@ class TokenUsageListener implements ChatModelListener {
         log.info("Tokens used: {}", tokenUsage)
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.observability
+
+import dev.langchain4j.model.chat.listener.{ChatModelListener, ChatModelResponseContext}
+import jakarta.inject.Singleton
+import org.slf4j.LoggerFactory
+
+@Singleton // <b class="conum">(1)</b>
+class TokenUsageListener extends ChatModelListener:
+
+  private val log = LoggerFactory.getLogger(classOf[TokenUsageListener])
+
+  override def onResponse(responseContext: ChatModelResponseContext): Unit = // <b class="conum">(2)</b>
+    log.info("Tokens used: {}", responseContext.chatResponse().tokenUsage())</code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -7158,6 +8172,31 @@ class AiServiceAuditor {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.events
+
+import dev.langchain4j.observability.api.event.{AiServiceCompletedEvent, ToolExecutedEvent}
+import io.micronaut.runtime.event.annotation.EventListener
+import jakarta.inject.Singleton
+import org.slf4j.LoggerFactory
+
+@Singleton
+class AiServiceAuditor:
+
+  private val log = LoggerFactory.getLogger(classOf[AiServiceAuditor])
+
+  @EventListener // <b class="conum">(1)</b>
+  def onCompleted(event: AiServiceCompletedEvent): Unit =
+    log.info("AI service {} completed invocation {}",
+      event.invocationContext().interfaceName(),
+      event.invocationContext().invocationId()) // <b class="conum">(2)</b>
+
+  @EventListener
+  def onToolExecuted(event: ToolExecutedEvent): Unit = // <b class="conum">(3)</b>
+    log.info("Tool {} returned {}", event.request().name(), event.resultText())</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -7303,6 +8342,21 @@ class RequestSourceFilter {
         request.header("X-Request-Source", "my-service") // <b class="conum">(2)</b>
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.http
+
+import io.micronaut.http.MutableHttpRequest
+import io.micronaut.http.annotation.{ClientFilter, RequestFilter}
+
+@ClientFilter(Array("/v1/**")) // <b class="conum">(1)</b>
+class RequestSourceFilter:
+
+  @RequestFilter
+  def addSource(request: MutableHttpRequest[?]): Unit =
+    request.header("X-Request-Source", "my-service") // <b class="conum">(2)</b></code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -7522,6 +8576,51 @@ class GatewayAuthProvider implements ModelAuthProvider {
             .orElseThrow { new IllegalStateException("Set ai-gateway.token, for example with AI_GATEWAY_TOKEN") }
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.http
+
+import io.micronaut.context.annotation.{Requires, Value}
+import io.micronaut.context.env.Environment
+import io.micronaut.langchain4j.http.client.{ModelAuthProvider, ModelAuthRequest}
+import jakarta.inject.Singleton
+import org.jspecify.annotations.Nullable
+
+import java.net.URI
+
+@Singleton
+@Requires(property = "ai-gateway.host") // <b class="conum">(1)</b>
+class GatewayAuthProvider(
+  @Value("${ai-gateway.host}") gatewayHost: String,
+  environment: Environment
+) extends ModelAuthProvider:
+
+  private val gateway = URI.create(s"https://$gatewayHost")
+  if gateway.getHost == null then
+    throw IllegalArgumentException(s"Invalid ai-gateway.host: $gatewayHost")
+
+  @Nullable
+  override def authorization(request: ModelAuthRequest): String =
+    if !isGateway(request.uri()) then
+      null // <b class="conum">(2)</b>
+    else
+      s"Bearer $currentToken" // <b class="conum">(3)</b>
+
+  private def isGateway(uri: URI): Boolean =
+    "https".equalsIgnoreCase(uri.getScheme)
+      &amp;&amp; gateway.getHost.equalsIgnoreCase(uri.getHost)
+      &amp;&amp; port(gateway) == port(uri)
+
+  private def port(uri: URI): Int =
+    if uri.getPort == -1 then 443 else uri.getPort
+
+  // for example a short-lived token of a secret manager, refreshed when it expires
+  private def currentToken: String =
+    environment.getProperty("ai-gateway.token", classOf[String])
+      .filter(!_.isBlank)
+      .orElseThrow(() =&gt; IllegalStateException("Set ai-gateway.token, for example with AI_GATEWAY_TOKEN"))</code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -7801,6 +8900,21 @@ class ImageGenerator {
         imageModel.generate(prompt).content() // <b class="conum">(2)</b>
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.image
+
+import dev.langchain4j.data.image.Image
+import dev.langchain4j.model.image.ImageModel
+import jakarta.inject.Singleton
+
+@Singleton
+class ImageGenerator(imageModel: ImageModel): // <b class="conum">(1)</b>
+
+  def generate(prompt: String): Image =
+    imageModel.generate(prompt).content() // <b class="conum">(2)</b></code></pre>
 </div>
 </div>
 <div class="colist arabic">
@@ -8093,6 +9207,27 @@ interface TicketTriage {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.decision
+
+import dev.langchain4j.service.V
+import dev.langchain4j.service.decision.{Choice, Decide}
+import io.micronaut.langchain4j.annotation.DecisionService
+
+@DecisionService // <b class="conum">(1)</b>
+trait TicketTriage:
+
+  @Decide("Is this message spam?")
+  def isSpam(@V("message") message: String): Boolean // <b class="conum">(2)</b>
+
+  @Decide("Which team should handle this ticket?")
+  def route(@V("ticket") ticket: String): Team // <b class="conum">(3)</b>
+
+  @Decide("Which team should handle this ticket?")
+  def routeWithProbabilities(@V("ticket") ticket: String): Choice[Team] // <b class="conum">(4)</b></code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -8171,13 +9306,38 @@ enum Team {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.decision
+
+enum Team extends java.lang.Enum[Team]:
+  case BILLING // <b class="conum">(1)</b>
+  case SUPPORT</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
 <td><i class="conum" data-value="1"></i><b>1</b></td>
-<td>The description helps the model choose.</td>
+<td>The description helps the model choose. A constant without a description is presented to the model by its name only.</td>
 </tr>
 </table>
+</div>
+<div class="openblock multi-language-text lang-scala">
+<div class="content">
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+LangChain4j does not see <code>@Description</code> on the cases of a Scala enum, because Scala keeps their annotations in the companion object. Give the cases self-explanatory names, describe them in the question of <code>@Decide</code>, or write the enum in Java.
+</td>
+</tr>
+</table>
+</div>
+</div>
 </div>
 <div class="admonitionblock note lang-python">
 <table>
@@ -8407,6 +9567,55 @@ class TicketTriageTest {
         }
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.decision
+
+import dev.langchain4j.model.decision.DecisionModel
+import dev.langchain4j.model.decision.request.{ChoiceQuestion, DecisionRequest}
+import dev.langchain4j.model.decision.response.{ChoiceAnswer, DecisionResponse, YesNoAnswer}
+import io.micronaut.context.annotation.{Property, Requires}
+import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import jakarta.inject.Singleton
+import org.junit.jupiter.api.Assertions.{assertEquals, assertFalse}
+import org.junit.jupiter.api.Test
+
+import scala.jdk.CollectionConverters.*
+
+@Property(name = "spec.name", value = "TicketTriageTest")
+@Property(name = "langchain4j.ollama.enabled", value = "false")
+@MicronautTest(startApplication = false)
+class TicketTriageTest:
+
+  @Test
+  def triagesTickets(triage: TicketTriage): Unit =
+    assertFalse(triage.isSpam("I was charged twice"))
+    assertEquals(Team.BILLING, triage.route("I was charged twice"))
+    assertEquals(0.9, triage.routeWithProbabilities("I was charged twice").probabilityOf(Team.BILLING))
+
+/**
+ * Answers no to the yes/no questions and chooses the first option of the other questions.
+ */
+@Singleton
+@Requires(property = "spec.name", value = "TicketTriageTest")
+class FirstOptionDecisionModel extends DecisionModel:
+
+  override def doDecide(request: DecisionRequest): DecisionResponse =
+    val response = DecisionResponse.builder()
+    for (name, question) &lt;- request.questions().asScala do
+      question match
+        case choice: ChoiceQuestion =&gt;
+          val options = choice.options().keySet()
+          assertEquals(Team.values.map(_.name).toSet, options.asScala.toSet)
+          val first = options.iterator().next()
+          val answer = ChoiceAnswer.builder().value(first).options(options)
+          options.forEach(option =&gt; answer.probability(option, if option == first then 0.9 else 0.1))
+          response.answer(name, answer.build())
+        case _ =&gt;
+          response.answer(name, YesNoAnswer.of(0.1))
+    response.build()</code></pre>
 </div>
 </div>
 </div>
@@ -8693,6 +9902,20 @@ interface TravelAgent {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.aiservice.skills
+
+import dev.langchain4j.service.SystemMessage
+import io.micronaut.langchain4j.annotation.AiService
+
+@AiService(skills = "travel") // <b class="conum">(1)</b>
+trait TravelAgent:
+
+  @SystemMessage(Array("You are a travel agent")) // <b class="conum">(2)</b>
+  def chat(message: String): String</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -8894,6 +10117,37 @@ If a list is given, separate the items with commas.""")
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut
+
+import dev.langchain4j.data.message.{ChatMessage, SystemMessage, UserMessage}
+import dev.langchain4j.model.chat.ChatModel
+import jakarta.inject.Singleton
+
+import scala.jdk.CollectionConverters.*
+
+@Singleton
+class MusicianAssistant(model: ChatModel): // <b class="conum">(1)</b>
+
+  def generateTopThreeAlbums(name: String): Musician =
+    val albums = model.chat(topThreeAlbumsMessages(name).asJava)
+    Musician(name, albums.aiMessage().text())
+
+  private def topThreeAlbumsMessages(name: String): List[ChatMessage] =
+    List(
+      MusicianAssistant.SystemMsg,
+      UserMessage.from(s"Only list the top 3 albums of $name")
+    )
+
+object MusicianAssistant:
+  private val SystemMsg = SystemMessage.from(
+    """You are an expert in Jazz music.
+      |Reply with only the names of the artists, albums, etc.
+      |Be very concise.
+      |If a list is given, separate the items with commas.""".stripMargin)</code></pre>
+</div>
+</div>
 <div class="colist arabic">
 <table>
 <tr>
@@ -8942,6 +10196,13 @@ class Musician {
     String name
     String albums
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut
+
+case class Musician(name: String, albums: String)</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -9062,6 +10323,25 @@ class OllamaChatModelBuilderListener
         builder
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut
+
+import dev.langchain4j.model.ollama.OllamaChatModel
+import io.micronaut.context.event.{BeanCreatedEvent, BeanCreatedEventListener}
+import jakarta.inject.Singleton
+
+@Singleton
+class OllamaChatModelBuilderListener extends BeanCreatedEventListener[OllamaChatModel.OllamaChatModelBuilder]:
+
+  override def onCreated(
+    event: BeanCreatedEvent[OllamaChatModel.OllamaChatModelBuilder]
+  ): OllamaChatModel.OllamaChatModelBuilder =
+    val builder = event.getBean
+    builder.temperature(0.0)
+    builder</code></pre>
 </div>
 </div>
 
@@ -9776,6 +11056,54 @@ class AssistantWithMemory {
 }</code></pre>
 </div>
 </div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut
+
+import dev.langchain4j.data.message.UserMessage
+import dev.langchain4j.memory.ChatMemory
+import dev.langchain4j.memory.chat.MessageWindowChatMemory
+import dev.langchain4j.model.chat.ChatModel
+import jakarta.inject.{Provider, Singleton}
+
+import java.util.UUID
+import scala.collection.concurrent.TrieMap
+
+@Singleton
+class AssistantWithMemory(
+  messageWindowChatMemoryBuilder: Provider[MessageWindowChatMemory.Builder],
+  model: ChatModel
+):
+
+  private val conversations = TrieMap.empty[String, ChatMemory]
+
+  def chat(conversationId: String, message: String): MemoryIdAndResponse =
+    val chatMemory = conversations.getOrElse(
+      conversationId,
+      throw IllegalArgumentException(s"Unknown conversation: $conversationId")
+    )
+    // One turn at a time, so that concurrent calls do not mix up the messages of a conversation
+    chatMemory.synchronized {
+      chatMemory.add(UserMessage.from(message))
+      val answer = model.chat(chatMemory.messages()).aiMessage()
+      chatMemory.add(answer)
+      MemoryIdAndResponse(conversationId, answer.text())
+    }
+
+  def chat(message: String): MemoryIdAndResponse =
+    chat(startConversation(), message)
+
+  private def startConversation(): String =
+    val memoryId = UUID.randomUUID().toString
+    conversations.putIfAbsent(memoryId, chatMemory(memoryId))
+    memoryId
+
+  private def chatMemory(memoryId: String): ChatMemory =
+    messageWindowChatMemoryBuilder.get()
+      .id(memoryId)
+      .build()</code></pre>
+</div>
+</div>
 <div class="paragraph">
 <p>A <code>MessageWindowChatMemory.Builder</code> keeps the id that is set on it, so the example gets a new builder for each conversation instead of sharing one between requests.</p>
 </div>
@@ -9847,6 +11175,25 @@ class AssistantWithMemory {
         answer = assistant.chat(aegonConversationId, "What's my name?")
         assertTrue(answer.response.toLowerCase().contains("dan"), answer.response)
     }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">  @Test
+  def chatWithMemory(assistant: AssistantWithMemory): Unit =
+    val johnConversation = assistant.chat("Let me introduce myself. My name is John")
+    val johnConversationId = johnConversation.memoryId
+    assertNotNull(johnConversationId)
+
+    val aegonConversation = assistant.chat("Let me introduce myself. My name is Dan")
+    val aegonConversationId = aegonConversation.memoryId
+    assertNotNull(aegonConversationId)
+
+    var answer = assistant.chat(johnConversationId, "What's my name?")
+    assertTrue(answer.response.toLowerCase.contains("john"), answer.response)
+
+    answer = assistant.chat(aegonConversationId, "What's my name?")
+    assertTrue(answer.response.toLowerCase.contains("dan"), answer.response)</code></pre>
 </div>
 </div>
 </div>
@@ -11510,6 +12857,27 @@ class HttpClientCustomizer implements BeanCreatedEventListener&lt;ClientOptions.
         event.bean.customHttpClient(httpClient) // <b class="conum">(2)</b>
     }
 }</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-scala hljs" data-lang="scala">package example.micronaut.googlegenai
+
+import com.google.genai.types.ClientOptions
+import io.micronaut.context.event.{BeanCreatedEvent, BeanCreatedEventListener}
+import jakarta.inject.Singleton
+import okhttp3.OkHttpClient
+
+import java.time.Duration
+
+@Singleton
+class HttpClientCustomizer extends BeanCreatedEventListener[ClientOptions.Builder]: // <b class="conum">(1)</b>
+
+  override def onCreated(event: BeanCreatedEvent[ClientOptions.Builder]): ClientOptions.Builder =
+    val httpClient = OkHttpClient.Builder()
+      .callTimeout(Duration.ofMinutes(2))
+      .build()
+    event.getBean.customHttpClient(httpClient) // <b class="conum">(2)</b></code></pre>
 </div>
 </div>
 <div class="colist arabic">
