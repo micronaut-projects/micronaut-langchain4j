@@ -167,10 +167,36 @@ snippet::example.micronaut.agentic.RefundAgent[source=main]
 
 The agent uses the `DecisionModel` bean named by the `named` member of `@AgenticService`, or named after the agent id (here `refund`), otherwise the default one, unless it declares a `@DecisionModelSupplier`. A `ThresholdProvider` bean only applies when it has one of these names.
 
+[[agenticScopeStores]]
+=== Persistent scopes, checkpoints and rollback
+
+An `AgenticScopeStore` bean persists the scopes of the workflows, supervisors and planner agents that have a `@MemoryId` parameter. The bean named by the `named` member of `@AgenticService`, or named after the agent id, applies, otherwise the default one, unless the agent declares an `@AgenticScopeStoreSupplier`. Without such a bean, LangChain4j uses the store set with `AgenticScopePersister`, if any.
+
+snippet::example.micronaut.agentic.TripStores[source=main]
+
+<1> The store of the `TripPlannerAgent`.
+<2> A store that implements `AgenticScopeCheckpointStore`, like this one, keeps a checkpoint after each step. It loses them when the application stops: implement the interface to keep them in a database.
+
+The agent gives access to its scopes when it extends `AgenticScopeAccess`:
+
+snippet::example.micronaut.agentic.TripPlannerAgent[source=main]
+
+<1> The `getAgenticScope`, `evictAgenticScope` and `deleteAgenticScope` methods take the memory id.
+<2> The scope of each trip has its own history.
+
+The scope can then be rolled back to a checkpoint, or forked from one into a new scope with `fork`:
+
+snippet::example.micronaut.agentic.TripHistory[source=main]
+
+<1> The newest checkpoint is the first one.
+<2> The state, the invocations and the chat memories of the agents are the ones of the checkpoint again.
+
+NOTE: Each checkpoint keeps a copy of the state and of the chat memories of the agents, also after the chat memory store has deleted the messages. Override `recordsChatMemories()` of the store to leave the chat memories out.
+
 [[agenticSuppliers]]
 === Supplier methods
 
-LangChain4j agents can declare static supplier methods, such as `@ChatModelSupplier`, `@ToolsSupplier`, `@ToolProviderSupplier`, `@ContentRetrieverSupplier`, `@ChatMemoryProviderSupplier`, `@ParallelExecutor` or `@McpClientSupplier`. With Micronaut, the parameters of these methods are beans: annotate a parameter with `@Named` to select a bean by name.
+LangChain4j agents can declare static supplier methods, such as `@ChatModelSupplier`, `@ToolsSupplier`, `@ToolProviderSupplier`, `@ContentRetrieverSupplier`, `@ChatMemoryProviderSupplier`, `@ParallelExecutor`, `@McpClientSupplier`, `@HallucinatedToolNameStrategySupplier` or `@AgenticScopeStoreSupplier`. With Micronaut, the parameters of these methods are beans: annotate a parameter with `@Named` to select a bean by name.
 
 NOTE: LangChain4j calls a `@ChatModelSupplier` or `@StreamingChatModelSupplier` method that has parameters for each invocation of the agent within a workflow: a standalone typed agent ignores it.
 

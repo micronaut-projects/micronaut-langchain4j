@@ -23,7 +23,7 @@ snippet::example.micronaut.decision.Team[source=main]
 [.lang-python]
 NOTE: A Python `Enum` compiles to a Java enum whose constants have no `@Description`: give them self-explanatory names.
 
-The OpenAI, Google AI Gemini, Google Gen AI and Ollama modules provide a `DecisionModel` bean when it is configured under `langchain4j.<provider>.decision-model` (or `langchain4j.<provider>.decision-models.<name>` for a named one):
+The OpenAI, Google AI Gemini, Google Gen AI, Ollama, Jina and Elasticsearch modules provide a `DecisionModel` bean when it is configured under `langchain4j.<provider>.decision-model` (or `langchain4j.<provider>.decision-models.<name>` for a named one):
 
 [configuration]
 ----

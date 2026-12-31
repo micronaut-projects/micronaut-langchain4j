@@ -2,9 +2,14 @@ package io.micronaut.langchain4j.jina;
 
 import com.sun.net.httpserver.HttpServer;
 import dev.langchain4j.data.segment.TextSegment;
+import dev.langchain4j.model.decision.DecisionModel;
+import dev.langchain4j.model.decision.request.DecisionRequest;
+import dev.langchain4j.model.decision.request.YesNoQuestion;
+import dev.langchain4j.model.decision.response.YesNoAnswer;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.scoring.ScoringModel;
 import io.micronaut.context.ApplicationContext;
+import io.micronaut.langchain4j.testutils.FakeModelServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +23,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -84,6 +90,32 @@ class JinaTest {
             "langchain4j.jina.embedding-model.model-name", "test"))) {
             assertNotNull(context.getBean(ScoringModel.class));
             assertNotNull(context.getBean(EmbeddingModel.class));
+        }
+    }
+
+    @Test
+    void decidesWhenTheDecisionModelIsConfigured() {
+        try (FakeModelServer decisions = new FakeModelServer("""
+                {"model":"jina-decision-v1","answers":{"refund":{"type":"noul","noul":0.9}}}
+                """);
+             ApplicationContext context = ApplicationContext.run(Map.of(
+                 "langchain4j.jina.api-key", "test",
+                 "langchain4j.jina.base-url", decisions.url(),
+                 "langchain4j.jina.decision-model.enabled", "true"))) {
+            DecisionRequest request = DecisionRequest.builder()
+                .input("I want my money back")
+                .question("refund", YesNoQuestion.from("Is this a refund request?"))
+                .build();
+            YesNoAnswer answer = (YesNoAnswer) context.getBean(DecisionModel.class).decide(request).answers().get("refund");
+            assertEquals(0.9, answer.probability());
+            assertTrue(decisions.requests().getFirst().contains("jina-decision-v1"), decisions.requests()::toString);
+        }
+    }
+
+    @Test
+    void theDecisionModelIsOptIn() {
+        try (ApplicationContext context = ApplicationContext.run(Map.of("langchain4j.jina.api-key", "test"))) {
+            assertFalse(context.containsBean(DecisionModel.class));
         }
     }
 }

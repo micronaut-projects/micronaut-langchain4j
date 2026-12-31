@@ -20,9 +20,11 @@ import dev.langchain4j.agentic.UntypedAgent;
 import dev.langchain4j.agentic.agent.AgentBuilder;
 import dev.langchain4j.agentic.agent.DecisionAgentBuilder;
 import dev.langchain4j.agentic.declarative.A2AClientAgent;
-import dev.langchain4j.agentic.internal.AgentUtil;
+import dev.langchain4j.agentic.declarative.AgenticScopeStoreSupplier;
 import dev.langchain4j.agentic.declarative.ChatModelSupplier;
 import dev.langchain4j.agentic.declarative.StreamingChatModelSupplier;
+import dev.langchain4j.agentic.internal.AgentUtil;
+import dev.langchain4j.agentic.scope.AgenticScopeStore;
 import dev.langchain4j.agentic.workflow.ConditionalAgentService;
 import dev.langchain4j.agentic.workflow.LoopAgentService;
 import dev.langchain4j.agentic.workflow.ParallelAgentService;
@@ -57,6 +59,7 @@ import io.micronaut.core.annotation.Experimental;
 import io.micronaut.core.annotation.NonNull;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.core.naming.NameUtils;
+import io.micronaut.core.reflect.ClassUtils;
 import io.micronaut.core.propagation.PropagatedContext;
 import io.micronaut.core.type.Argument;
 import io.micronaut.core.util.CollectionUtils;
@@ -68,8 +71,8 @@ import io.micronaut.langchain4j.tools.ToolRegistry;
 import io.micronaut.langchain4j.utils.RetrievalUtils;
 import jakarta.annotation.PreDestroy;
 
+import java.lang.annotation.Annotation;
 import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.util.Arrays;
@@ -153,8 +156,8 @@ public final class AgenticServiceFactory {
     }
 
     /**
-     * LangChain4j configures the AI agents, the decision agents and the workflows, each with its own builder: the
-     * workflow builders are beans already.
+     * LangChain4j configures the AI agents, the decision agents and the agents orchestrating other ones, each with its
+     * own builder: the workflow builders are beans already.
      */
     private static void configureAgent(BeanContext beanContext,
                                        AgenticServiceInfo<Object> serviceDef,
@@ -171,7 +174,37 @@ public final class AgenticServiceFactory {
                 agentType == rootInterface && serviceDef.name() != null ? serviceDef.name() : serviceName(beanContext, agentType),
                 deriveAgentName(agentType),
                 ctx.decisionAgentBuilder());
+        } else if (ctx.agenticService() != null) {
+            configureScopeStore(beanContext, serviceDef, rootInterface, resolveAgentInterface(ctx.agentServiceClass()), ctx.agenticService());
         }
+    }
+
+    /**
+     * The store of the scopes is the bean named by {@code @AgenticService(named)}, or named after the agent, otherwise
+     * the default one. LangChain4j calls the configurator after the supplier method of the agent, which wins here.
+     */
+    private static void configureScopeStore(BeanContext beanContext,
+                                            AgenticServiceInfo<Object> serviceDef,
+                                            Class<?> rootInterface,
+                                            Class<?> agentType,
+                                            dev.langchain4j.agentic.planner.AgenticService<?, ?> agenticService) {
+        if (hasSupplier(agentType, AgenticScopeStoreSupplier.class)) {
+            return;
+        }
+        String name = agentType == rootInterface && serviceDef.name() != null ? serviceDef.name() : serviceName(beanContext, agentType);
+        findNamed(beanContext, name, AgenticScopeStore.class).ifPresentOrElse(
+            agenticService::agenticScopeStore,
+            () -> lookupByNameOrDefault(beanContext, deriveAgentName(agentType), AgenticScopeStore.class, agenticService::agenticScopeStore));
+    }
+
+    /**
+     * LangChain4j also applies the static supplier methods of the types that the agent extends, which
+     * {@link Class#getMethods()} leaves out for an interface.
+     */
+    private static boolean hasSupplier(Class<?> agentType, Class<? extends Annotation> annotation) {
+        return ClassUtils.resolveHierarchy(agentType).stream()
+            .flatMap(type -> Arrays.stream(type.getDeclaredMethods()))
+            .anyMatch(method -> method.isAnnotationPresent(annotation));
     }
 
     /**
@@ -303,12 +336,7 @@ public final class AgenticServiceFactory {
     }
 
     private static boolean hasChatModelSupplier(Class<?> agentType) {
-        for (Method method : agentType.getDeclaredMethods()) {
-            if (method.isAnnotationPresent(ChatModelSupplier.class) || method.isAnnotationPresent(StreamingChatModelSupplier.class)) {
-                return true;
-            }
-        }
-        return false;
+        return hasSupplier(agentType, ChatModelSupplier.class) || hasSupplier(agentType, StreamingChatModelSupplier.class);
     }
 
     private static List<Argument<?>> agentReturnTypes(Class<?> agentType) {

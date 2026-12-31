@@ -10,3 +10,16 @@ Then https://micronaut-projects.github.io/micronaut-elasticsearch/latest/guide/#
 elasticsearch.httpHosts: "http://localhost:9200,http://127.0.0.2:9200"
 langchain4j.elasticsearch.embedding-stores.default.dimension: 384
 ----
+
+==== Decision model
+
+The module also provides a `DecisionModel` (see <<decisionServices, Decision Services>>) that uses the decision task of the Elasticsearch inference API. It requires Elasticsearch 9.6 or later. Create an inference endpoint in Elasticsearch, which selects the model, then configure its id:
+
+.Example Configuration
+[configuration]
+----
+elasticsearch.httpHosts: "http://localhost:9200"
+langchain4j.elasticsearch.decision-model.inference-id: my-decision-endpoint
+----
+
+The model sends its requests with the `ElasticsearchClient` bean of Micronaut Elasticsearch.

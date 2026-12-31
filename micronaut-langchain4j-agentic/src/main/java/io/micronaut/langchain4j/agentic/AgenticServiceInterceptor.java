@@ -61,14 +61,24 @@ public final class AgenticServiceInterceptor implements MethodInterceptor<Object
     }
 
     private Object cachedAgent(MethodInvocationContext<Object, Object> context) {
-        var declaringType = context.getDeclaringType();
-        var iface = resolveAgentInterface(declaringType);
+        var agentType = agentType(context);
+        var iface = resolveAgentInterface(agentType);
         var annotation = Objects.requireNonNull(context.getAnnotation(AgenticService.class), "@AgenticService");
-        return agentRegistry.getOrCreateAgent(iface, () -> resolveAgent(annotation, declaringType));
+        return agentRegistry.getOrCreateAgent(iface, () -> resolveAgent(annotation, agentType));
+    }
+
+    /**
+     * The declaring type of an inherited method, such as those of {@code AgenticScopeAccess}, is not the agent: the
+     * introduced bean implements the interface that is.
+     */
+    @SuppressWarnings("unchecked")
+    private static Class<Object> agentType(MethodInvocationContext<Object, Object> context) {
+        var iface = resolveAgentInterface(context.getTarget().getClass());
+        return iface.isInterface() ? (Class<Object>) iface : context.getDeclaringType();
     }
 
     private Object resolveAgent(AnnotationValue<AgenticService> annotation,
-                                Class<Object> declaringType) {
+                                Class<Object> agentType) {
         var name = annotation != null ? annotation.stringValue(NAMED_MEMBER).orElse(null) : null;
         var tools = (annotation != null && annotation.contains(TOOLS_MEMBER))
             ? Set.of(annotation.classValues(TOOLS_MEMBER)) : null;
@@ -79,8 +89,8 @@ public final class AgenticServiceInterceptor implements MethodInterceptor<Object
         }
 
         var def = new AgenticServiceInfo<>(
-            beanContext.getBeanDefinition(declaringType),
-            declaringType,
+            beanContext.getBeanDefinition(agentType),
+            agentType,
             name,
             tools,
             outputKey

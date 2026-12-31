@@ -1,3 +1,5 @@
+WARNING: LangChain4j has deprecated its Jlama module, since Jlama has had no release since January 2025, and will remove it no earlier than July 2027. This module is deprecated too. Use the <<ollama, Ollama>> module to run a model locally, and an in-process embedding model such as `dev.langchain4j:langchain4j-embeddings-all-minilm-l6-v2` for embeddings.
+
 https://github.com/tjake/Jlama[Jlama] runs the models in the JVM, without a model server. Add the following dependency:
 
 dependency:io.micronaut.langchain4j:micronaut-langchain4j-jlama[]

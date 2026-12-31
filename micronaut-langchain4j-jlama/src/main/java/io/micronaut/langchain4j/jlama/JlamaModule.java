@@ -26,7 +26,8 @@ import io.micronaut.langchain4j.annotation.Lang4jConfig;
 import io.micronaut.langchain4j.annotation.Lang4jConfig.Model;
 
 /**
- * Generates the configuration binding for Ollama.
+ * Generates the configuration binding for Jlama, whose LangChain4j module is deprecated for removal, not before July
+ * 2027: use Ollama, or an in-process embedding model, instead.
  */
 @Lang4jConfig(
     models = {
