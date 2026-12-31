@@ -10,6 +10,9 @@ Add the JSON Schema annotation processor and the runtime support:
 
 dependency:io.micronaut.jsonschema:micronaut-json-schema-processor[scope="annotationProcessor"]
 
+[.lang-typescript]
+NOTE: For TypeScript, put `micronaut-json-schema-processor` on the classpath of the TypeScript compile tool instead, see https://docs.micronaut.io/latest/guide/#tsBuilding[Building an Application].
+
 dependency:io.micronaut.jsonschema:micronaut-json-schema-utils[]
 
 Then annotate the types returned by your services with `io.micronaut.jsonschema.JsonSchema`:

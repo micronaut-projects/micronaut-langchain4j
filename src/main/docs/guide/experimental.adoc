@@ -18,6 +18,7 @@ The constants of the enum can be described with LangChain4j's `@Description`:
 
 snippet::example.micronaut.decision.Team[source=main]
 
+[.lang-java.lang-kotlin.lang-groovy.lang-python.lang-scala]
 <1> The description helps the model choose. A constant without a description is presented to the model by its name only.
 
 [.multi-language-text.lang-scala]
@@ -27,6 +28,9 @@ NOTE: LangChain4j does not see `@Description` on the cases of a Scala enum, beca
 
 [.lang-python]
 NOTE: A Python `Enum` compiles to a Java enum whose constants have no `@Description`: give them self-explanatory names.
+
+[.lang-typescript]
+NOTE: The members of a TypeScript `enum` cannot have decorators, so they have no `@Description`: give them self-explanatory names.
 
 A test can provide its own `DecisionModel` bean:
 
