@@ -93,7 +93,7 @@ snippet::example.micronaut.aiservice.hints.AccountTools[source="main"]
 <2> The tool only adds data, and does not reach beyond the application.
 <3> A tool without hints is assumed to do the worst.
 
-`ToolCallPolicy.requireApprovalForSideEffects()` then requires an approval for every tool that can change, delete or send out something, here only to close the account:
+`ToolCallPolicy.requireApprovalForSideEffects()` then runs a tool without an approval when it is `READ_ONLY`, or both `NON_DESTRUCTIVE` and `CLOSED_WORLD`. Every other tool requires an approval, here only the one that closes the account:
 
 snippet::example.micronaut.aiservice.hints.AccountRules[source="main"]
 

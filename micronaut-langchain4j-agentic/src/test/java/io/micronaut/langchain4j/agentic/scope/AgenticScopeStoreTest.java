@@ -79,6 +79,16 @@ class AgenticScopeStoreTest {
     }
 
     @Test
+    void theSupplierOfAParentInterfacePrecedesTheBean() {
+        StoreSupplier.STORE.getAllKeys().forEach(StoreSupplier.STORE::delete);
+        try (var context = ApplicationContext.run(Map.of("spec.name", SPEC_NAME, "stores", "default"))) {
+            context.getBean(InheritingPublisher.class).publish("1", "cats");
+            assertFalse(StoreSupplier.STORE.getAllKeys().isEmpty());
+            assertTrue(context.getBean(AgenticScopeStore.class).getAllKeys().isEmpty());
+        }
+    }
+
+    @Test
     void theStoreIsOptional() {
         try (var context = ApplicationContext.run(Map.of("spec.name", SPEC_NAME))) {
             Publisher publisher = context.getBean(Publisher.class);
@@ -106,6 +116,22 @@ class AgenticScopeStoreTest {
         static AgenticScopeStore store() {
             return STORE;
         }
+    }
+
+    public interface StoreSupplier {
+        AgenticScopeStore STORE = new InMemoryAgenticScopeStore();
+
+        @AgenticScopeStoreSupplier
+        static AgenticScopeStore store() {
+            return STORE;
+        }
+    }
+
+    @Requires(property = "spec.name", value = SPEC_NAME)
+    @AgenticService
+    public interface InheritingPublisher extends StoreSupplier {
+        @SequenceAgent(outputKey = "text", subAgents = {Drafter.class, Reviewer.class})
+        String publish(@MemoryId String id, @V("topic") String topic);
     }
 
     public static class Drafter {

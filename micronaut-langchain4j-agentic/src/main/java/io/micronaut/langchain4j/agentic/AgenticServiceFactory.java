@@ -59,6 +59,7 @@ import io.micronaut.core.annotation.Experimental;
 import io.micronaut.core.annotation.NonNull;
 import io.micronaut.core.annotation.Nullable;
 import io.micronaut.core.naming.NameUtils;
+import io.micronaut.core.reflect.ClassUtils;
 import io.micronaut.core.propagation.PropagatedContext;
 import io.micronaut.core.type.Argument;
 import io.micronaut.core.util.CollectionUtils;
@@ -187,7 +188,7 @@ public final class AgenticServiceFactory {
                                             Class<?> rootInterface,
                                             Class<?> agentType,
                                             dev.langchain4j.agentic.planner.AgenticService<?, ?> agenticService) {
-        if (declaresMethod(agentType, AgenticScopeStoreSupplier.class)) {
+        if (hasSupplier(agentType, AgenticScopeStoreSupplier.class)) {
             return;
         }
         String name = agentType == rootInterface && serviceDef.name() != null ? serviceDef.name() : serviceName(beanContext, agentType);
@@ -196,8 +197,14 @@ public final class AgenticServiceFactory {
             () -> lookupByNameOrDefault(beanContext, deriveAgentName(agentType), AgenticScopeStore.class, agenticService::agenticScopeStore));
     }
 
-    private static boolean declaresMethod(Class<?> agentType, Class<? extends Annotation> annotation) {
-        return Arrays.stream(agentType.getDeclaredMethods()).anyMatch(method -> method.isAnnotationPresent(annotation));
+    /**
+     * LangChain4j also applies the static supplier methods of the types that the agent extends, which
+     * {@link Class#getMethods()} leaves out for an interface.
+     */
+    private static boolean hasSupplier(Class<?> agentType, Class<? extends Annotation> annotation) {
+        return ClassUtils.resolveHierarchy(agentType).stream()
+            .flatMap(type -> Arrays.stream(type.getDeclaredMethods()))
+            .anyMatch(method -> method.isAnnotationPresent(annotation));
     }
 
     /**
@@ -329,7 +336,7 @@ public final class AgenticServiceFactory {
     }
 
     private static boolean hasChatModelSupplier(Class<?> agentType) {
-        return declaresMethod(agentType, ChatModelSupplier.class) || declaresMethod(agentType, StreamingChatModelSupplier.class);
+        return hasSupplier(agentType, ChatModelSupplier.class) || hasSupplier(agentType, StreamingChatModelSupplier.class);
     }
 
     private static List<Argument<?>> agentReturnTypes(Class<?> agentType) {
