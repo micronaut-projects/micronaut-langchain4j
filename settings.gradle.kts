@@ -10,7 +10,7 @@ pluginManagement {
 }
 
 plugins {
-    id("io.micronaut.build.shared.settings") version "8.3.0"
+    id("io.micronaut.build.shared.settings") version "8.4.0"
 }
 
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
@@ -64,6 +64,7 @@ include("test-suite")
 include("test-suite-kotlin")
 include("test-suite-groovy")
 include("test-suite-python")
+include("test-suite-scala")
 include("test-suite-graal")
 include("test-suite-mcp")
 include("test-suite-utils")

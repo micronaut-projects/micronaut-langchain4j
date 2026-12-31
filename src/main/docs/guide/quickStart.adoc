@@ -2,6 +2,23 @@ Add the following annotation processor dependency:
 
 dependency:io.micronaut.langchain4j:micronaut-langchain4j-processor[scope="annotationProcessor"]
 
+[.multi-language-text.lang-scala]
+--
+For Scala, set up the Micronaut compiler plugin as described in the https://micronaut-projects.github.io/micronaut-scala/1.0.0-M4/guide/#buildTools[Micronaut Scala guide], and add `micronaut-langchain4j-processor` to the compile classpath, for example with the `compileOnly` configuration in Gradle. The Micronaut compiler plugin for Scala loads processors from there instead of from an annotation processor path. The processors also need their own runtime dependencies there. With Gradle, make the compile classpath include them:
+
+[source,kotlin]
+----
+configurations.compileClasspath {
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+    }
+}
+----
+
+Add the other annotation processors in this guide in the same way.
+--
+
 Then the core module:
 
 dependency:io.micronaut.langchain4j:micronaut-langchain4j-core[]
