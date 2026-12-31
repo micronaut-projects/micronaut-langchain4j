@@ -21,7 +21,7 @@ The methods of an <<aiService, AI Service>> can return asynchronous and reactive
 
 snippet::example.micronaut.aiservice.reactive.AsyncFriend[source="main"]
 
-[.lang-java.lang-kotlin.lang-groovy.lang-python]
+[.lang-java.lang-kotlin.lang-groovy.lang-python.lang-scala]
 <1> A `CompletableFuture` (or `CompletionStage`) completes with the response of the chat model.
 <2> A Reactive Streams `Publisher<String>` emits the partial responses of the streaming chat model.
 

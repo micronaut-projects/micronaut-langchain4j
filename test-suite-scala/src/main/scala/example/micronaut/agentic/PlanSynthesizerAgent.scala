@@ -1,0 +1,20 @@
+package example.micronaut.agentic
+
+import dev.langchain4j.agentic.Agent
+import dev.langchain4j.service.{UserMessage, V}
+import io.micronaut.langchain4j.agentic.annotation.AgenticService
+
+/**
+ * Aggregates intermediate results into a final "plan".
+ * Derived agent id: "plan-synthesizer".
+ */
+@AgenticService(outputKey = "plan")
+trait PlanSynthesizerAgent:
+
+  @UserMessage(Array("""
+    You are a helpful planner.
+    Create a concise plan for an enjoyable evening in {{country}} that features the recipe "{{recipe}}".
+    Respond with a single sentence plan with concrete, practical steps.
+    """))
+  @Agent(description = "Synthesizes a final evening plan from intermediate agent outputs")
+  def synthesize(@V("country") country: String, @V("recipe") recipe: String): String

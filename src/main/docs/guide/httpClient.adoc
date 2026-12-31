@@ -22,8 +22,8 @@ The credentials of a model are usually its configured API key. To send other cre
 
 snippet::example.micronaut.http.GatewayAuthProvider[source="main"]
 
-<1> The provider is only enabled when the gateway is configured.
-<2> Returning `null` keeps the credentials of the model configuration, here for the models that are not served by the gateway.
+<1> The provider is only enabled when the gateway is configured. If the gateway does not use the default port, `ai-gateway.host` includes it, for example `gateway.example.com:8443`.
+<2> Returning `null` keeps the credentials of the model configuration, here for the requests that do not go to the gateway over HTTPS.
 <3> The value of the `Authorization` header. The request fails if the token is not configured, instead of being sent without one.
 
 The provider is called on the thread that sends the request, also for the streaming and asynchronous requests, so it can read the context of the current HTTP request.
