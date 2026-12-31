@@ -11,6 +11,7 @@ import example.micronaut.aiservice.approval.BankingAssistant
 import example.micronaut.aiservice.compensation.BookingAssistant
 import example.micronaut.aiservice.compensation.BookingTools
 import example.micronaut.aiservice.guardrails.DocumentAssistant
+import example.micronaut.aiservice.hints.AccountAssistant
 import io.micronaut.context.annotation.Primary
 import io.micronaut.context.annotation.Property
 import io.micronaut.context.annotation.Requires
@@ -44,6 +45,13 @@ internal class ToolControlsTest {
         val resumed = assistant.resume("2", request!!.approveAll())
         assertNull(resumed.toolApprovalRequest())
         assertEquals("Transferred 100.0", resumed.content())
+    }
+
+    @Test
+    fun onlyTheToolsWithSideEffectsNeedAnApproval(assistant: AccountAssistant) {
+        assertEquals("The balance is 42", assistant.chat("1", "balance {}").content())
+        assertEquals("Added hello", assistant.chat("2", """addNote {"note":"hello"}""").content())
+        assertNotNull(assistant.chat("3", "close {}").toolApprovalRequest())
     }
 
     @Test

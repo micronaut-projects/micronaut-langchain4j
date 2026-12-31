@@ -15,7 +15,9 @@
  */
 package io.micronaut.langchain4j.jina;
 
+import dev.langchain4j.model.decision.DecisionModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
+import dev.langchain4j.model.jina.JinaDecisionModel;
 import dev.langchain4j.model.scoring.ScoringModel;
 import dev.langchain4j.model.jina.JinaEmbeddingModel;
 import dev.langchain4j.model.jina.JinaScoringModel;
@@ -24,7 +26,7 @@ import io.micronaut.langchain4j.annotation.Lang4jConfig;
 import io.micronaut.langchain4j.annotation.Lang4jConfig.Model;
 
 /**
- * Provides integration with Jina: an embedding model and a scoring (re-ranking) model.
+ * Provides integration with Jina: an embedding model, a scoring (re-ranking) model and a decision model.
  *
  * @since 2.4.0
  */
@@ -39,6 +41,12 @@ import io.micronaut.langchain4j.annotation.Lang4jConfig.Model;
             kind = ScoringModel.class,
             impl = JinaScoringModel.class,
             defaultModelName = JinaModule.DEFAULT_SCORING_MODEL
+        ),
+        @Model(
+            kind = DecisionModel.class,
+            impl = JinaDecisionModel.class,
+            defaultModelName = JinaModule.DEFAULT_DECISION_MODEL,
+            configRequired = true
         )
     },
     properties = {
@@ -53,6 +61,7 @@ import io.micronaut.langchain4j.annotation.Lang4jConfig.Model;
 final class JinaModule {
     static final String DEFAULT_EMBEDDING_MODEL = "jina-embeddings-v3";
     static final String DEFAULT_SCORING_MODEL = "jina-reranker-v2-base-multilingual";
+    static final String DEFAULT_DECISION_MODEL = "jina-decision-v1";
 
     private JinaModule() {
     }

@@ -20,6 +20,7 @@ import dev.langchain4j.agent.tool.ReturnBehavior;
 import dev.langchain4j.agent.tool.SearchBehavior;
 import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.agent.tool.ToolHint;
 import dev.langchain4j.agent.tool.ToolMemoryId;
 import dev.langchain4j.agent.tool.ToolSource;
 import dev.langchain4j.agent.tool.ToolSpecification;
@@ -144,6 +145,7 @@ public final class ExecutableMethodToolExecutor implements ToolExecutor {
             .toolExecutor(executor)
             .returnBehavior(method.enumValue(Tool.class, "returnBehavior", ReturnBehavior.class).orElse(ReturnBehavior.TO_LLM))
             .requiresApproval(method.booleanValue(Tool.class, "requiresApproval").orElse(false))
+            .hints(method.enumValues(Tool.class, "hints", ToolHint.class))
             .toolSource(ToolSource.local(
                 method.getDeclaringType().getName(),
                 method.getMethodName(),

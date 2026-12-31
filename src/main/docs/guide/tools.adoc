@@ -82,6 +82,23 @@ snippet::example.micronaut.aiservice.approval.BankingAssistant[source="main"]
 
 A service whose tools can require an approval needs a chat memory, a return type that can carry the suspension and a method that resumes it. Several policies (or approvers) without a qualifier are ambiguous, and an AI service that has none of its own then fails to start instead of running the tools without a policy.
 
+[[toolHints]]
+==== Tool Hints
+
+A policy can decide by what a tool does instead of by its name. Describe the tool with hints:
+
+snippet::example.micronaut.aiservice.hints.AccountTools[source="main"]
+
+<1> The tool only reads.
+<2> The tool only adds data, and does not reach beyond the application.
+<3> A tool without hints is assumed to do the worst.
+
+`ToolCallPolicy.requireApprovalForSideEffects()` then requires an approval for every tool that can change, delete or send out something, here only to close the account:
+
+snippet::example.micronaut.aiservice.hints.AccountRules[source="main"]
+
+`ToolCallPolicy.requireApprovalUnlessAll(...)` chooses the hints that a tool needs to run without an approval. The tools of an MCP server only have hints when its LangChain4j MCP client trusts them, which it does not by default.
+
 [[toolCompensation]]
 === Compensating Actions
 

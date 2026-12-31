@@ -15,6 +15,7 @@ from example.micronaut.aiservice.approval.BankingAssistant import BankingAssista
 from example.micronaut.aiservice.compensation.BookingAssistant import BookingAssistant
 from example.micronaut.aiservice.compensation.BookingTools import BookingTools
 from example.micronaut.aiservice.guardrails.DocumentAssistant import DocumentAssistant
+from example.micronaut.aiservice.hints.AccountAssistant import AccountAssistant
 
 
 @Property(name="spec.name", value="ToolControlsTest")
@@ -25,6 +26,7 @@ from example.micronaut.aiservice.guardrails.DocumentAssistant import DocumentAss
 class ToolControlsTest:
     documents: Annotated[DocumentAssistant, Inject]
     banking: Annotated[BankingAssistant, Inject]
+    account: Annotated[AccountAssistant, Inject]
     booking: Annotated[BookingAssistant, Inject]
     booking_tools: Annotated[BookingTools, Inject]
 
@@ -42,6 +44,12 @@ class ToolControlsTest:
         resumed = self.banking.resume("2", request.approveAll())
         assert resumed.toolApprovalRequest() is None
         assert resumed.content() == "Transferred 100.0"
+
+    @Test
+    def only_the_tools_with_side_effects_need_an_approval(self):
+        assert self.account.chat("1", "balance {}").content() == "The balance is 42"
+        assert self.account.chat("2", 'addNote {"note":"hello"}').content() == "Added hello"
+        assert self.account.chat("3", "close {}").toolApprovalRequest() is not None
 
     @Test
     def the_booking_is_cancelled_when_the_payment_fails(self):

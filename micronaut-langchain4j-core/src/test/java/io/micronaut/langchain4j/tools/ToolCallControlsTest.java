@@ -3,6 +3,7 @@ package io.micronaut.langchain4j.tools;
 import dev.langchain4j.agent.tool.CompensateFor;
 import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.agent.tool.ToolHint;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
@@ -54,6 +55,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
@@ -153,6 +155,25 @@ class ToolCallControlsTest {
             assertEquals(List.of("transfer 10"), context.getBean(BankTools.class).calls);
             assertTrue(context.getBean(Recorder.class).events.contains("decided transfer"));
         }
+    }
+
+    @Test
+    void theHintsOfAToolReachThePolicy() {
+        try (ApplicationContext context = run("side-effects")) {
+            // the balance only reads, the deposit has no hints
+            assertEquals("42", bank(context, "balance", "{}").chat("1", "Balance?").content());
+            context.getBean(ScriptedModel.class).calls.clear();
+            assertNotNull(bank(context, "deposit", "{}").chat("2", "Deposit").toolApprovalRequest());
+        }
+    }
+
+    @Test
+    void theHintsAreReadFromTheAnnotation() {
+        Map<String, Set<ToolHint>> hints = context.getBean(ToolRegistry.class).getAiServiceTools(Set.of(BankTools.class)).stream()
+            .collect(Collectors.toMap(tool -> tool.toolSpecification().name(), AiServiceTool::hints));
+        // a read-only tool is not destructive either
+        assertEquals(Set.of(ToolHint.READ_ONLY, ToolHint.NON_DESTRUCTIVE, ToolHint.CLOSED_WORLD), hints.get("balance"));
+        assertEquals(Set.of(), hints.get("deposit"));
     }
 
     @Test
@@ -342,7 +363,12 @@ class ToolCallControlsTest {
             return "transferred " + amount;
         }
 
-        @Tool("Returns the balance")
+        @Tool("Deposits money")
+        String deposit() {
+            return "deposited";
+        }
+
+        @Tool(value = "Returns the balance", hints = {ToolHint.READ_ONLY, ToolHint.CLOSED_WORLD})
         String balance() {
             return "42";
         }
@@ -490,6 +516,12 @@ class ToolCallControlsTest {
             return ToolCallApprover.forEachToolCall((call, request) ->
                 call.toolArgumentsAsMap().get("amount") instanceof Number amount && amount.intValue() <= 50
                     ? ToolCallApproverDecision.approve() : ToolCallApproverDecision.escalate());
+        }
+
+        @Singleton
+        @Requires(property = "rules", value = "side-effects")
+        ToolCallPolicy sideEffects() {
+            return ToolCallPolicy.requireApprovalForSideEffects();
         }
 
         @Singleton

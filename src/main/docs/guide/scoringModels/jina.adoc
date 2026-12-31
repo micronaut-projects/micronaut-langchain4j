@@ -14,4 +14,16 @@ langchain4j:
       model-name: jina-embeddings-v3
 ----
 
+The module also provides a `DecisionModel` (see <<decisionServices, Decision Services>>) when `langchain4j.jina.decision-model` is configured. It defaults to `jina-decision-v1`:
+
+.Example Configuration
+[configuration]
+----
+langchain4j:
+  jina:
+    api-key: ${JINA_API_KEY}
+    decision-model:
+      enabled: true
+----
+
 include::{includedir}configurationProperties/io.micronaut.langchain4j.jina.CommonJinaEmbeddingModelConfiguration.adoc[]

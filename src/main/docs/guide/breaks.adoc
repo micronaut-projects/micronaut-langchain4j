@@ -2,9 +2,30 @@ This section documents breaking changes between Micronaut LangChain4j versions.
 
 === 2.5.0
 
+==== LangChain4j 1.26
+
+LangChain4j has been upgraded to `1.26.0`. The LangChain4j community modules stay at `1.25.0-beta35`, since they have no 1.26 release yet. The following changes of LangChain4j can affect applications, refer to its https://docs.langchain4j.dev/blog/langchain4j-1-26/#upgrade-notes[upgrade notes] for all of them.
+
+These ones apply without an error:
+
+* The failures of a streaming or asynchronous AI service that happen before the model is called, such as a failed input guardrail, are reported to the error handler, the returned future or the publisher, and no longer thrown to the caller.
+* The chat memory of the Anthropic models (with `return-thinking`) and of the Gemini models keeps all the parts of the responses, so it grows faster: check the size of its window.
+* Each memory id of an `UntypedAgent` has a chat memory of its own.
+* The scopes of agents saved by LangChain4j 1.26 may not be readable by LangChain4j 1.25.
+
+These ones are reported as errors:
+
+* A response truncated by the token limit that has tool calls throws a `ResponseTruncatedException`, instead of running the tools with incomplete arguments. Increase the maximum number of output tokens.
+* A misconfigured decision model, for example with a wrong API key, fails instead of using the fallback, and a response that cannot be read throws an `InvalidDecisionResponseException`.
+* The metadata keys used by the filters of the MongoDB Atlas embedding store must be indexed as `filter` fields.
+* The PostgreSQL driver of the PGVector embedding store rejects the values of the `ssl` parameter other than `true` and `false` when `sslmode` is not set.
+* Reading the state of an answer that an agent is waiting for throws an `AgenticSystemSuspendedException`: use `AgenticScope.pendingResponseIds()` to check for it.
+
+LangChain4j has deprecated its Jlama module, and will remove it no earlier than July 2027. The `micronaut-langchain4j-jlama` module is deprecated with it: use the Ollama module, or an in-process embedding model, instead.
+
 ==== LangChain4j 1.25
 
-LangChain4j has been upgraded from `1.22.0` to `1.25.1`, and the LangChain4j community modules from `1.22.0-beta32` to `1.25.0-beta35`. The following changes of LangChain4j can affect applications, refer to the https://github.com/langchain4j/langchain4j/releases[LangChain4j release notes] for all of them:
+LangChain4j has first been upgraded from `1.22.0` to `1.25.1`, and the LangChain4j community modules from `1.22.0-beta32` to `1.25.0-beta35`. The following changes of LangChain4j can affect applications, refer to the https://github.com/langchain4j/langchain4j/releases[LangChain4j release notes] for all of them:
 
 * Failures of streaming and asynchronous AI services and models are reported to the error handler or the returned future, and no longer thrown to the caller.
 * The media that a message references by URL are no longer downloaded: the Bedrock and Ollama models reject the images and PDF files given by URL. Send their content instead.
