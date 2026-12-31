@@ -28,6 +28,17 @@ NOTE: LangChain4j does not see `@Description` on the cases of a Scala enum, beca
 [.lang-python]
 NOTE: A Python `Enum` compiles to a Java enum whose constants have no `@Description`: give them self-explanatory names.
 
+The OpenAI, Google AI Gemini, Google Gen AI and Ollama modules provide a `DecisionModel` bean when it is configured under `langchain4j.<provider>.decision-model` (or `langchain4j.<provider>.decision-models.<name>` for a named one):
+
+[configuration]
+----
+langchain4j:
+  open-ai:
+    api-key: ${OPENAI_API_KEY}
+    decision-model:
+      model-name: gpt-6-luna
+----
+
 A test can provide its own `DecisionModel` bean:
 
 snippet::example.micronaut.decision.TicketTriageTest[source=test]

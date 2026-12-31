@@ -38,3 +38,20 @@ snippet::example.micronaut.googlegenai.HttpClientCustomizer[source="main"]
 <2> It sets the OkHttp client that the SDK uses.
 
 NOTE: The `labels` of the requests are not configurable, because they are only supported by Vertex AI. Set them with a `BeanCreatedEventListener` for the model builder, for example `GoogleGenAiChatModel.Builder`.
+
+==== Text-to-speech and decision models
+
+The text-to-speech model (`dev.langchain4j.model.audio.TextToSpeechModel`) and the decision model (`dev.langchain4j.model.decision.DecisionModel`, see <<decisionServices, Decision Services>>) are only created when they are configured:
+
+.Example Configuration
+[configuration]
+----
+langchain4j:
+  google-gen-ai:
+    api-key: ${GEMINI_API_KEY}
+    text-to-speech-model:
+      model-name: gemini-3.8-flash-tts
+      voice: Kore
+    decision-model:
+      model-name: gemini-decision-1
+----

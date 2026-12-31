@@ -1,4 +1,4 @@
-Image models generate images from a text prompt. The OpenAI, Azure OpenAI, Vertex AI and Google Gen AI modules configure a `dev.langchain4j.model.image.ImageModel` bean, under `langchain4j.<provider>.image-model` (and named ones under `langchain4j.<provider>.image-models.<name>`):
+Image models generate images from a text prompt. The OpenAI, Azure OpenAI, Vertex AI, Google AI Gemini, Google Gen AI and Ollama modules configure a `dev.langchain4j.model.image.ImageModel` bean, under `langchain4j.<provider>.image-model` (and named ones under `langchain4j.<provider>.image-models.<name>`):
 
 .Example Configuration
 [configuration]
@@ -10,6 +10,8 @@ langchain4j:
       model-name: gpt-image-1
       size: 1024x1024
 ----
+
+The image models of the Google AI Gemini and Ollama modules are only created when they are configured. The one of Ollama is experimental and has no default: set its `model-name` to an image generation model.
 
 Inject the image model where images are generated:
 

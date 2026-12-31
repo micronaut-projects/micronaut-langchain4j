@@ -21,6 +21,7 @@ import dev.langchain4j.agent.tool.SearchBehavior;
 import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolMemoryId;
+import dev.langchain4j.agent.tool.ToolSource;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.image.Image;
 import dev.langchain4j.data.message.Content;
@@ -37,6 +38,8 @@ import dev.langchain4j.model.chat.request.json.JsonObjectSchema;
 import dev.langchain4j.model.chat.request.json.JsonSchemaElement;
 import dev.langchain4j.service.IllegalConfigurationException;
 import dev.langchain4j.service.tool.AiServiceTool;
+import dev.langchain4j.service.tool.ToolCompensatingAction;
+import dev.langchain4j.service.tool.ToolExecution;
 import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.langchain4j.spi.ServiceHelper;
@@ -53,6 +56,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.lang.reflect.Type;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -92,15 +96,24 @@ public final class ExecutableMethodToolExecutor implements ToolExecutor {
      * @param bean   The bean declaring the tool
      * @param method The tool method
      */
-    @SuppressWarnings("unchecked")
     public ExecutableMethodToolExecutor(@NonNull Object bean, @NonNull ExecutableMethod<?, ?> method) {
+        this(bean, method, method);
+    }
+
+    /**
+     * @param bean       The bean declaring the method to invoke
+     * @param toolMethod The tool method, which defines the names and the coercion of the arguments
+     * @param method     The method to invoke, with the parameter types of the tool method
+     */
+    @SuppressWarnings("unchecked")
+    private ExecutableMethodToolExecutor(Object bean, ExecutableMethod<?, ?> toolMethod, ExecutableMethod<?, ?> method) {
         this.bean = bean;
         this.method = (ExecutableMethod<Object, Object>) method;
-        this.toolName = toolName(method);
-        Argument<?>[] arguments = method.getArguments();
+        this.toolName = toolName(toolMethod);
+        Argument<?>[] arguments = toolMethod.getArguments();
         this.parameters = new ToolParameter[arguments.length];
         for (int i = 0; i < arguments.length; i++) {
-            parameters[i] = ToolParameter.of(method, arguments[i]);
+            parameters[i] = ToolParameter.of(toolMethod, arguments[i]);
         }
     }
 
@@ -113,12 +126,65 @@ public final class ExecutableMethodToolExecutor implements ToolExecutor {
      */
     @NonNull
     public static AiServiceTool toAiServiceTool(@NonNull Object bean, @NonNull ExecutableMethod<?, ?> method) {
+        return toolBuilder(bean, method).build();
+    }
+
+    /**
+     * LangChain4j only reads the {@link Tool} annotation, for example {@link Tool#requiresApproval()}, of the tools it
+     * executes itself, so the builder has every setting of the annotation.
+     *
+     * @param bean   The bean
+     * @param method The tool method
+     * @return The builder of the tool
+     */
+    static AiServiceTool.Builder toolBuilder(Object bean, ExecutableMethod<?, ?> method) {
         ExecutableMethodToolExecutor executor = new ExecutableMethodToolExecutor(bean, method);
         return AiServiceTool.builder()
             .toolSpecification(executor.toolSpecification())
             .toolExecutor(executor)
             .returnBehavior(method.enumValue(Tool.class, "returnBehavior", ReturnBehavior.class).orElse(ReturnBehavior.TO_LLM))
-            .build();
+            .requiresApproval(method.booleanValue(Tool.class, "requiresApproval").orElse(false))
+            .toolSource(ToolSource.local(
+                method.getDeclaringType().getName(),
+                method.getMethodName(),
+                Arrays.stream(method.getArgumentTypes()).map(Class::getTypeName).toList()));
+    }
+
+    /**
+     * Builds the compensating action of a tool.
+     *
+     * @param bean         The bean declaring the compensating method
+     * @param toolMethod   The tool method
+     * @param compensation The compensating method: it has the parameter types of the tool method, or a single
+     *                     {@link ToolExecution} parameter
+     * @return The compensating action
+     */
+    static ToolCompensatingAction compensatingAction(Object bean, ExecutableMethod<?, ?> toolMethod, ExecutableMethod<?, ?> compensation) {
+        ExecutableMethodToolExecutor executor = new ExecutableMethodToolExecutor(bean, toolMethod, compensation);
+        boolean acceptsToolExecution = acceptsToolExecution(compensation);
+        return toolExecution -> {
+            CompletableFuture<?> future;
+            try {
+                @Nullable Object[] arguments = acceptsToolExecution
+                    ? new Object[] {toolExecution}
+                    : executor.prepareArguments(toolExecution.request(), toolExecution.invocationContext());
+                future = executor.toCompletableFuture(executor.invoke(arguments));
+            } catch (ToolExecutionException e) {
+                return CompletableFuture.failedFuture(e.getCause() != null ? e.getCause() : e);
+            } catch (RuntimeException e) {
+                return CompletableFuture.failedFuture(e);
+            }
+            return future == null ? CompletableFuture.completedFuture(null) : future.thenApply(ignored -> null);
+        };
+    }
+
+    /**
+     * @param compensation A compensating method
+     * @return Whether its only parameter is the {@link ToolExecution} to compensate
+     */
+    static boolean acceptsToolExecution(ExecutableMethod<?, ?> compensation) {
+        Class<?>[] types = compensation.getArgumentTypes();
+        return types.length == 1 && types[0] == ToolExecution.class;
     }
 
     /**
@@ -126,7 +192,12 @@ public final class ExecutableMethodToolExecutor implements ToolExecutor {
      */
     @NonNull
     public ToolSpecification toolSpecification() {
-        String description = String.join("\n", method.stringValues(Tool.class));
+        String value = String.join("\n", method.stringValues(Tool.class));
+        String description = method.stringValue(Tool.class, "description").filter(StringUtils::hasText).orElse(value);
+        if (StringUtils.hasText(value) && !description.equals(value)) {
+            throw new IllegalArgumentException(
+                "Tool '%s' has both 'value' and 'description' set in @Tool. Use one or the other, but not both.".formatted(toolName));
+        }
         return ToolSpecification.builder()
             .name(toolName)
             .description(description.isEmpty() ? null : description)
@@ -310,7 +381,7 @@ public final class ExecutableMethodToolExecutor implements ToolExecutor {
         return Json.toJson(result);
     }
 
-    private static String toolName(ExecutableMethod<?, ?> method) {
+    static String toolName(ExecutableMethod<?, ?> method) {
         return method.stringValue(Tool.class, "name")
             .filter(StringUtils::hasText)
             .orElse(method.getMethodName());

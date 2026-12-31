@@ -1,5 +1,27 @@
 This section documents breaking changes between Micronaut LangChain4j versions.
 
+=== 2.5.0
+
+==== LangChain4j 1.25
+
+LangChain4j has been upgraded from `1.22.0` to `1.25.1`, and the LangChain4j community modules from `1.22.0-beta32` to `1.25.0-beta35`. The following changes of LangChain4j can affect applications, refer to the https://github.com/langchain4j/langchain4j/releases[LangChain4j release notes] for all of them:
+
+* Failures of streaming and asynchronous AI services and models are reported to the error handler or the returned future, and no longer thrown to the caller.
+* The media that a message references by URL are no longer downloaded: the Bedrock and Ollama models reject the images and PDF files given by URL. Send their content instead.
+* The Weaviate embedding store throws an `UnsupportedFeatureException` for a search with a filter, which it previously ignored.
+* The Milvus `isNotEqualTo` and `isNotIn` filters have different semantics for the entries without the metadata key.
+* An asynchronous agent whose output no other agent reads is no longer waited for.
+* Evicting an agentic scope also evicts the chat memories of its agents.
+* The MCP client limits the size of the lists it reads, and the Streamable HTTP transport no longer follows redirects by default.
+* The document parsers limit the size of the documents they accept.
+* `YesNoAnswer.of` is deprecated for removal, in favour of `YesNoAnswer.from`, and `DecisionRequest.input()` returns a `DecisionInput`.
+
+==== Settings of `@Tool` methods
+
+The `@CompensateFor` methods of the tool beans, which were ignored with a warning, are now registered. They run when `compensate-on-tool-errors` is enabled for the AI service.
+
+`ToolCallPolicy` and `ToolCallApprover` beans are applied to the AI services, see <<toolApproval, Tool Policies and Approval>>.
+
 === 2.4.0
 
 ==== Updated default model names

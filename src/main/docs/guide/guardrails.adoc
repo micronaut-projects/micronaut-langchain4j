@@ -14,6 +14,24 @@ snippet::example.micronaut.aiservice.guardrails.GuardedAssistant[source="main"]
 
 Output guardrails are declared the same way with `@OutputGuardrails`. They can ask the model to retry or reprompt it, up to the `maxRetries` of the annotation.
 
-A guardrail class that is not a bean is instantiated with its public no-argument constructor, which requires reflection in a GraalVM native image. The guardrails provided by LangChain4j's `dev.langchain4j:langchain4j-guardrails` module (for example the prompt injection and moderation guardrails) can be used this way, or registered as beans with a factory to configure them.
+=== Tool Guardrails
+
+LangChain4j's `@ToolInputGuardrails` and `@ToolOutputGuardrails` validate, and can rewrite, the arguments of a tool before it runs and its result before it is sent to the model. Declare them on a `@Tool` method, or on the class to apply to all its tools. They are also inherited from the supertypes of the class and from the methods that the tool overrides:
+
+snippet::example.micronaut.aiservice.guardrails.DocumentTools[source="main"]
+
+<1> The guardrail validates the arguments of this tool.
+
+Like the other guardrails, a tool guardrail is resolved as a bean:
+
+snippet::example.micronaut.aiservice.guardrails.PathGuardrail[source="main"]
+
+<1> The guardrail is a bean, so it can inject other beans.
+<2> The arguments come from the model: `docs/../secrets` must not pass. An application whose directory can contain symbolic links must also resolve them, with `toRealPath()`.
+<3> The tool does not run, and the message is sent to the model. A `fatal` result stops the invocation.
+
+=== Guardrail Classes
+
+A guardrail class that is not a bean is instantiated with its no-argument constructor, which requires reflection in a GraalVM native image. The guardrails provided by LangChain4j's `dev.langchain4j:langchain4j-guardrails` module (for example the prompt injection and moderation guardrails) can be used this way, or registered as beans with a factory to configure them.
 
 The guardrails also produce events, see <<aiServiceEvents, AI Service Events>>.

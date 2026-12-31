@@ -9,3 +9,19 @@ Then add the link:configurationreference.html#io.micronaut.langchain4j.googleaig
 ----
 langchain4j.google-ai-gemini.api-key: YOUR_API_KEY
 ----
+
+==== Image and decision models
+
+The image model (`dev.langchain4j.model.image.ImageModel`) and the decision model (`dev.langchain4j.model.decision.DecisionModel`, see <<decisionServices, Decision Services>>) are only created when they are configured:
+
+.Example Configuration
+[configuration]
+----
+langchain4j:
+  google-ai-gemini:
+    api-key: YOUR_API_KEY
+    image-model:
+      model-name: gemini-2.5-flash-image
+    decision-model:
+      model-name: gemini-decision-1
+----

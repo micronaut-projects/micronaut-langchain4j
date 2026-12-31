@@ -9,3 +9,17 @@ Then add the link:configurationreference.html#io.micronaut.langchain4j.mistralai
 ----
 langchain4j.mistral-ai.api-key: YOUR_KEY
 ----
+
+==== Moderation
+
+The moderation model (`dev.langchain4j.model.moderation.ModerationModel`) is only created when it is configured:
+
+.Example Configuration
+[configuration]
+----
+langchain4j:
+  mistral-ai:
+    api-key: YOUR_KEY
+    moderation-model:
+      model-name: mistral-moderation-latest
+----

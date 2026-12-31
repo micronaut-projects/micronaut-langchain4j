@@ -20,10 +20,14 @@ package io.micronaut.langchain4j.googleaigemini;
  */
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
+import dev.langchain4j.model.decision.DecisionModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.googleai.GoogleAiEmbeddingModel;
 import dev.langchain4j.model.googleai.GoogleAiGeminiChatModel;
+import dev.langchain4j.model.googleai.GoogleAiGeminiDecisionModel;
+import dev.langchain4j.model.googleai.GoogleAiGeminiImageModel;
 import dev.langchain4j.model.googleai.GoogleAiGeminiStreamingChatModel;
+import dev.langchain4j.model.image.ImageModel;
 import io.micronaut.langchain4j.annotation.Lang4jConfig;
 
 @Lang4jConfig(
@@ -36,7 +40,19 @@ import io.micronaut.langchain4j.annotation.Lang4jConfig;
             impl = GoogleAiGeminiStreamingChatModel.class),
         @Lang4jConfig.Model(
             kind = EmbeddingModel.class,
-            impl = GoogleAiEmbeddingModel.class)
+            impl = GoogleAiEmbeddingModel.class),
+        @Lang4jConfig.Model(
+            kind = ImageModel.class,
+            impl = GoogleAiGeminiImageModel.class,
+            defaultModelName = GoogleaiGeminiModule.DEFAULT_IMAGE_MODEL,
+            configRequired = true
+        ),
+        @Lang4jConfig.Model(
+            kind = DecisionModel.class,
+            impl = GoogleAiGeminiDecisionModel.class,
+            defaultModelName = GoogleaiGeminiModule.DEFAULT_DECISION_MODEL,
+            configRequired = true
+        )
     },
     properties = {
         @Lang4jConfig.Property(name = "httpClientBuilder", injected = true),
@@ -45,4 +61,6 @@ import io.micronaut.langchain4j.annotation.Lang4jConfig;
     }
 )
 final class GoogleaiGeminiModule {
+    static final String DEFAULT_IMAGE_MODEL = "gemini-2.5-flash-image";
+    static final String DEFAULT_DECISION_MODEL = "gemini-decision-1";
 }

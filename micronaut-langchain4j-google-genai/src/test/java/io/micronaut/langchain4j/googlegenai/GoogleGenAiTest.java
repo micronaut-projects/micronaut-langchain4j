@@ -7,6 +7,11 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.langchain4j.model.chat.response.StreamingChatResponseHandler;
+import dev.langchain4j.model.audio.TextToSpeechModel;
+import dev.langchain4j.model.decision.DecisionModel;
+import dev.langchain4j.model.decision.request.DecisionRequest;
+import dev.langchain4j.model.decision.request.YesNoQuestion;
+import dev.langchain4j.model.decision.response.YesNoAnswer;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.annotation.Requires;
@@ -48,6 +53,12 @@ class GoogleGenAiTest {
         data: {"candidates":[{"content":{"role":"model","parts":[{"text":"naut"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":3,"candidatesTokenCount":1,"totalTokenCount":4},"modelVersion":"test"}
 
         """;
+    private static final String DECIDE = """
+        {"answers":{"q0":{"type":"noul","noul":0.9,"confidence":0.8}}}
+        """;
+    private static final String SPEECH = """
+        {"candidates":[{"content":{"role":"model","parts":[{"inlineData":{"mimeType":"audio/L16;codec=pcm;rate=24000","data":"AQID"}}]},"finishReason":"STOP"}]}
+        """;
     private static final String EMBED = """
         {"embeddings":[{"values":[0.1,0.2]}]}
         """;
@@ -64,7 +75,10 @@ class GoogleGenAiTest {
             String path = exchange.getRequestURI().getPath();
             paths.add(path + "?" + exchange.getRequestURI().getQuery());
             boolean stream = path.endsWith(":streamGenerateContent");
-            String body = stream ? STREAM : path.contains("mbed") ? EMBED : GENERATE;
+            String body = stream ? STREAM
+                : path.endsWith("decisions") ? DECIDE
+                : path.contains("tts") ? SPEECH
+                : path.contains("mbed") ? EMBED : GENERATE;
             byte[] response = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", stream ? "text/event-stream" : "application/json");
             exchange.sendResponseHeaders(200, response.length);
@@ -72,14 +86,16 @@ class GoogleGenAiTest {
             exchange.close();
         });
         server.start();
-        context = ApplicationContext.run(Map.of(
-            "spec.name", "GoogleGenAiTest",
-            "langchain4j.google-gen-ai.api-key", "test",
-            "langchain4j.google-gen-ai.base-url", "http://localhost:" + server.getAddress().getPort() + "/",
-            "langchain4j.google-gen-ai.max-connections", "7",
-            "langchain4j.google-gen-ai.chat-model.model-name", "test",
-            "langchain4j.google-gen-ai.streaming-chat-model.model-name", "test",
-            "langchain4j.google-gen-ai.embedding-model.model-name", "test"));
+        context = ApplicationContext.run(Map.ofEntries(
+            Map.entry("spec.name", "GoogleGenAiTest"),
+            Map.entry("langchain4j.google-gen-ai.api-key", "test"),
+            Map.entry("langchain4j.google-gen-ai.base-url", "http://localhost:" + server.getAddress().getPort() + "/"),
+            Map.entry("langchain4j.google-gen-ai.max-connections", "7"),
+            Map.entry("langchain4j.google-gen-ai.chat-model.model-name", "test"),
+            Map.entry("langchain4j.google-gen-ai.streaming-chat-model.model-name", "test"),
+            Map.entry("langchain4j.google-gen-ai.embedding-model.model-name", "test"),
+            Map.entry("langchain4j.google-gen-ai.decision-model.model-name", "test"),
+            Map.entry("langchain4j.google-gen-ai.text-to-speech-model.voice", "Kore")));
     }
 
     @AfterEach
@@ -123,6 +139,22 @@ class GoogleGenAiTest {
     @Test
     void embedding() {
         assertArrayEquals(new float[] {0.1f, 0.2f}, context.getBean(EmbeddingModel.class).embed("Micronaut").content().vector());
+    }
+
+    @Test
+    void decides() {
+        DecisionRequest request = DecisionRequest.builder()
+            .input("I want my money back")
+            .question("refund", YesNoQuestion.from("Is this a refund request?"))
+            .build();
+        YesNoAnswer answer = (YesNoAnswer) context.getBean(DecisionModel.class).decide(request).answers().get("refund");
+        assertEquals(0.9, answer.probability());
+    }
+
+    @Test
+    void synthesizesSpeech() {
+        assertTrue(context.getBean(TextToSpeechModel.class).synthesize("Micronaut").audio().binaryData().length > 0);
+        assertTrue(paths.getLast().contains("gemini-3.8-flash-tts"), paths::toString);
     }
 
     @Test

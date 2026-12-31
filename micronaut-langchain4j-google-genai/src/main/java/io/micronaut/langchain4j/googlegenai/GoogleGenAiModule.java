@@ -15,13 +15,17 @@
  */
 package io.micronaut.langchain4j.googlegenai;
 
+import dev.langchain4j.model.audio.TextToSpeechModel;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
+import dev.langchain4j.model.decision.DecisionModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.google.genai.GoogleGenAiChatModel;
+import dev.langchain4j.model.google.genai.GoogleGenAiDecisionModel;
 import dev.langchain4j.model.google.genai.GoogleGenAiEmbeddingModel;
 import dev.langchain4j.model.google.genai.GoogleGenAiImageModel;
 import dev.langchain4j.model.google.genai.GoogleGenAiStreamingChatModel;
+import dev.langchain4j.model.google.genai.GoogleGenAiTextToSpeechModel;
 import dev.langchain4j.model.image.ImageModel;
 import io.micronaut.langchain4j.annotation.Lang4jConfig;
 import io.micronaut.langchain4j.annotation.Lang4jConfig.Model;
@@ -51,6 +55,18 @@ import io.micronaut.langchain4j.annotation.Lang4jConfig.Model;
             kind = ImageModel.class,
             impl = GoogleGenAiImageModel.class,
             configRequired = true
+        ),
+        @Model(
+            kind = TextToSpeechModel.class,
+            impl = GoogleGenAiTextToSpeechModel.class,
+            defaultModelName = GoogleGenAiModule.DEFAULT_TEXT_TO_SPEECH_MODEL,
+            configRequired = true
+        ),
+        @Model(
+            kind = DecisionModel.class,
+            impl = GoogleGenAiDecisionModel.class,
+            defaultModelName = GoogleGenAiModule.DEFAULT_DECISION_MODEL,
+            configRequired = true
         )
     },
     properties = {
@@ -62,6 +78,8 @@ import io.micronaut.langchain4j.annotation.Lang4jConfig.Model;
 final class GoogleGenAiModule {
     static final String DEFAULT_CHAT_MODEL = "gemini-3.8-flash";
     static final String DEFAULT_EMBEDDING_MODEL = "gemini-embedding-001";
+    static final String DEFAULT_TEXT_TO_SPEECH_MODEL = "gemini-3.8-flash-tts";
+    static final String DEFAULT_DECISION_MODEL = "gemini-decision-1";
 
     private GoogleGenAiModule() {
     }

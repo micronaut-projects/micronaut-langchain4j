@@ -441,24 +441,38 @@ public class Langchain4jConfigVisitor implements TypeElementVisitor<Lang4jConfig
                 .build());
 
             if (modelNameMethod != null && defaultModelName != null) {
-                String modelNameMethodName = modelNameMethod.getName();
-                constructorBuilder.addParameter(
-                    ParameterDef.builder(modelNameMethodName, TypeDef.of(String.class))
-                        .addAnnotation(AnnotationDef.builder(Bindable.class).addMember(
-                            "defaultValue", defaultModelName
-                        ).build())
-                        .build()
-                );
-                constructorBuilder.addStatement(
-                    addModelNameStatement(modelNameMethodName, builderField)
-                );
+                addDefaultModelName(constructorBuilder, modelNameMethod.getName(), defaultModelName, builderField);
             }
             constructorBuilder.addParameter(ParameterDef.builder("config", commonConfig.asTypeDef()).build());
-            List<PropertyDef> properties = commonConfig.getProperties();
-            for (PropertyDef property : properties) {
-                if (!appliesTo(property, builderType)) {
-                    continue;
-                }
+            // the model has a default of its own, which the default of the module must not replace
+            String ownProperty = modelNameMethod != null && defaultModelName != null ? modelNameMethod.getName() : null;
+            addCommonProperties(constructorBuilder, commonConfig, builderType, ownProperty, builderField);
+            classDefBuilder.addMethod(
+                constructorBuilder
+                    .build()
+            );
+        } else if (modelNameMethod != null && !isDefaultConfiguration) {
+            String modelNameMethodName = modelNameMethod.getName();
+            classDefBuilder.addMethod(constructorBuilder.addParameter(
+                ParameterDef.builder(modelNameMethodName, TypeDef.of(String.class))
+                    .addAnnotation(Parameter.class)
+                    .build()
+            ).build(addModelNameStatement(modelNameMethodName, builderField)));
+        } else if (modelNameMethod != null && defaultModelName != null) {
+            addDefaultModelName(constructorBuilder, modelNameMethod.getName(), defaultModelName, builderField);
+            classDefBuilder.addMethod(constructorBuilder.build());
+            // the public constructor of the configurations generated before 2.5.0
+            classDefBuilder.addMethod(MethodDef.constructor().addModifiers(Modifier.PUBLIC).build());
+        }
+    }
+
+    private static void addCommonProperties(MethodDef.MethodDefBuilder constructorBuilder,
+                                            RecordDef commonConfig,
+                                            ClassElement builderType,
+                                            @Nullable String excludedProperty,
+                                            FieldDef builderField) {
+        for (PropertyDef property : commonConfig.getProperties()) {
+            if (!property.getName().equals(excludedProperty) && appliesTo(property, builderType)) {
                 constructorBuilder.addStatement(
                     (aThis, parameters) -> aThis.field(builderField)
                             .invoke(
@@ -472,18 +486,21 @@ public class Langchain4jConfigVisitor implements TypeElementVisitor<Lang4jConfig
                             )
                 );
             }
-            classDefBuilder.addMethod(
-                constructorBuilder
-                    .build()
-            );
-        } else if (modelNameMethod != null && !isDefaultConfiguration) {
-            String modelNameMethodName = modelNameMethod.getName();
-            classDefBuilder.addMethod(constructorBuilder.addParameter(
-                ParameterDef.builder(modelNameMethodName, TypeDef.of(String.class))
-                    .addAnnotation(Parameter.class)
-                    .build()
-            ).build(addModelNameStatement(modelNameMethodName, builderField)));
         }
+    }
+
+    private static void addDefaultModelName(MethodDef.MethodDefBuilder constructorBuilder,
+                                            String modelNameMethodName,
+                                            String defaultModelName,
+                                            FieldDef builderField) {
+        constructorBuilder.addParameter(
+            ParameterDef.builder(modelNameMethodName, TypeDef.of(String.class))
+                .addAnnotation(AnnotationDef.builder(Bindable.class).addMember(
+                    "defaultValue", defaultModelName
+                ).build())
+                .build()
+        );
+        constructorBuilder.addStatement(addModelNameStatement(modelNameMethodName, builderField));
     }
 
     private static MethodDef.MethodBodyBuilder addModelNameStatement(String modelNameMethodName, FieldDef builderField) {

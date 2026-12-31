@@ -20,7 +20,9 @@ import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.mistralai.MistralAiChatModel;
 import dev.langchain4j.model.mistralai.MistralAiEmbeddingModel;
+import dev.langchain4j.model.mistralai.MistralAiModerationModel;
 import dev.langchain4j.model.mistralai.MistralAiStreamingChatModel;
+import dev.langchain4j.model.moderation.ModerationModel;
 import io.micronaut.core.util.StringUtils;
 import io.micronaut.langchain4j.annotation.Lang4jConfig;
 @Lang4jConfig(
@@ -36,6 +38,12 @@ import io.micronaut.langchain4j.annotation.Lang4jConfig;
         @Lang4jConfig.Model(
             kind = EmbeddingModel.class,
             impl = MistralAiEmbeddingModel.class
+        ),
+        @Lang4jConfig.Model(
+            kind = ModerationModel.class,
+            impl = MistralAiModerationModel.class,
+            defaultModelName = MistralAiModule.DEFAULT_MODERATION_MODEL,
+            configRequired = true
         )
     },
     properties = {
@@ -48,4 +56,5 @@ import io.micronaut.langchain4j.annotation.Lang4jConfig;
     }
 )
 final class MistralAiModule {
+    static final String DEFAULT_MODERATION_MODEL = "mistral-moderation-latest";
 }

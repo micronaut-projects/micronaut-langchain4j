@@ -32,6 +32,7 @@ import io.micronaut.context.BeanContext;
 import io.micronaut.core.annotation.AnnotationMetadataProvider;
 import io.micronaut.inject.BeanDefinition;
 import io.micronaut.inject.ExecutableMethod;
+import io.micronaut.langchain4j.utils.GuardrailUtils;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -222,20 +223,9 @@ final class MicronautGuardrailServiceBuilder implements GuardrailService.Builder
         return Optional.ofNullable(metadataProvider.synthesize(annotationType));
     }
 
-    @SuppressWarnings("unchecked")
     private <P extends GuardrailRequest, R extends GuardrailResult<R>, G extends Guardrail<P, R>> G resolveGuardrail(
         Class<? extends G> guardrailClass) {
-        Optional<? extends G> bean = beanContext.findBean(guardrailClass);
-        if (bean.isPresent()) {
-            return bean.get();
-        }
-        try {
-            return guardrailClass.getDeclaredConstructor().newInstance();
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(
-                "No Micronaut bean of type [" + guardrailClass.getName() + "] found. " +
-                "Register the guardrail class as a Micronaut bean (e.g. annotate it with @Singleton).", e);
-        }
+        return GuardrailUtils.resolve(beanContext, guardrailClass);
     }
 
     private static String methodKey(ExecutableMethod<?, ?> executableMethod) {

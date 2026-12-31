@@ -16,8 +16,6 @@ NOTE: The tool is registered under the method name, which the model sees, so the
 
 The tools are not discovered by LangChain4j scanning the tool class: Micronaut builds the `ToolSpecification` of each `@Tool` method from its compile-time metadata (the method and parameter names, `@Tool`, `@P`, `@ToolMemoryId`) and invokes the method through its Micronaut `ExecutableMethod`. Tool classes therefore need no reflection, neither in a GraalVM native image nor for classes written in Python. The tools of a service are also available programmatically, as LangChain4j `AiServiceTool` instances, from api:io.micronaut.langchain4j.tools.ToolRegistry#getAiServiceTools(java.util.Set)[].
 
-NOTE: LangChain4j's `@CompensateFor` compensating actions are not supported, since LangChain4j only registers them for the tools it discovers reflectively. A warning is logged when a tool bean used by a service declares one, because the action never runs, even with `compensateOnToolErrors`.
-
 === Tool Providers
 
 Tools can also be provided dynamically by a LangChain4j https://docs.langchain4j.dev/tutorials/tools#dynamic-tool-provisioning[ToolProvider] bean, for example the tool provider of the https://micronaut-projects.github.io/micronaut-mcp/latest/guide/#clientLangchain4j[Micronaut MCP LangChain4j client], which provides the tools of the configured MCP servers.
@@ -45,6 +43,8 @@ The following LangChain4j beans are also applied to AI services, preferring a be
 * `ToolArgumentsErrorHandler` - handles arguments the model sent that cannot be parsed.
 * `ToolSearchStrategy` - selects the tools sent to the model when there are many tools.
 
+The Micronaut `PropagatedContext` of the caller is available to the tools, and to the other work that LangChain4j runs on its own threads for an AI service.
+
 === Tool Calling Configuration
 
 The tool calling loop of the AI services can be configured under `langchain4j.ai-services`. The `default` entry applies to every AI service, an entry with the name of a service replaces it for that service:
@@ -62,6 +62,48 @@ langchain4j:
 ----
 
 include::{includedir}configurationProperties/io.micronaut.langchain4j.aiservices.AiServiceConfiguration.adoc[]
+
+[[toolApproval]]
+=== Tool Policies and Approval
+
+A LangChain4j `ToolCallPolicy` bean decides which tool calls run, which are denied and which must be approved first. A tool can also always require an approval, with `@Tool(requiresApproval = true)`:
+
+snippet::example.micronaut.aiservice.approval.BankingRules[source="main"]
+
+<1> The policy applies to the AI service named `banking`. A policy without a qualifier applies to every AI service that has none of its own.
+<2> An optional `ToolCallApprover` bean, selected the same way, approves or rejects the calls without a person, or escalates them to the application.
+
+The AI service returns the calls to approve, and has a method that receives the decisions:
+
+snippet::example.micronaut.aiservice.approval.BankingAssistant[source="main"]
+
+<1> When a call is escalated, or when there is no approver, the service suspends: `Result.toolApprovalRequest()` returns the calls to approve.
+<2> The application answers with the decisions, for example `request.approveAll()`, and the invocation resumes.
+
+A service whose tools can require an approval needs a chat memory, a return type that can carry the suspension and a method that resumes it. Several policies (or approvers) without a qualifier are ambiguous, and an AI service that has none of its own then fails to start instead of running the tools without a policy.
+
+[[toolCompensation]]
+=== Compensating Actions
+
+When a tool fails after others succeeded, LangChain4j can undo what the successful ones did. Declare the action of a tool with `@CompensateFor`, in a bean of the tools of the service:
+
+snippet::example.micronaut.aiservice.compensation.BookingTools[source="main"]
+
+<1> A tool that fails is not compensated, so a second booking of the same flight cannot cancel the first one.
+<2> The name of the tool. The method has the parameter types of the tool method, or a single `ToolExecution` parameter, which has the request and the result of the tool.
+<3> When the payment fails, the flights booked by the same invocation are cancelled.
+
+Then enable the compensation for the service:
+
+[configuration]
+----
+langchain4j:
+  ai-services:
+    booking:
+      compensate-on-tool-errors: true
+----
+
+A tool can only have one compensating action. A warning is logged for an action that can never run: the tool does not exist, or the parameter types differ.
 
 === MCP Tools
 

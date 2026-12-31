@@ -19,11 +19,13 @@ import dev.langchain4j.model.audio.AudioTranscriptionModel;
 import dev.langchain4j.model.audio.TextToSpeechModel;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
+import dev.langchain4j.model.decision.DecisionModel;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.image.ImageModel;
 import dev.langchain4j.model.moderation.ModerationModel;
 import dev.langchain4j.model.openai.OpenAiAudioTranscriptionModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
+import dev.langchain4j.model.openai.OpenAiDecisionModel;
 import dev.langchain4j.model.openai.OpenAiEmbeddingModel;
 import dev.langchain4j.model.openai.OpenAiImageModel;
 import dev.langchain4j.model.openai.OpenAiModerationModel;
@@ -86,6 +88,12 @@ import io.micronaut.langchain4j.annotation.Lang4jConfig.Model;
             impl = OpenAiResponsesStreamingChatModel.class,
             defaultModelName = OpenAiModule.DEFAULT_CHAT_MODEL,
             configRequired = true
+        ),
+        @Model(
+            kind = DecisionModel.class,
+            impl = OpenAiDecisionModel.class,
+            defaultModelName = OpenAiModule.DEFAULT_DECISION_MODEL,
+            configRequired = true
         )
     },
     properties = {
@@ -125,4 +133,5 @@ final class OpenAiModule {
     public static final String DEFAULT_EMBEDDING_MODEL = "text-embedding-3-small";
     public static final String DEFAULT_TRANSCRIPTION_MODEL = "gpt-4o-mini-transcribe";
     public static final String DEFAULT_TEXT_TO_SPEECH_MODEL = "gpt-4o-mini-tts";
+    public static final String DEFAULT_DECISION_MODEL = "gpt-6-luna";
 }

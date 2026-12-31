@@ -9,3 +9,19 @@ Then add the link:configurationreference.html#io.micronaut.langchain4j.ollama.Co
 ----
 langchain4j.ollama.base-url: YOUR_URL
 ----
+
+==== Image and decision models
+
+The image model (`dev.langchain4j.model.image.ImageModel`) and the decision model (`dev.langchain4j.model.decision.DecisionModel`, see <<decisionServices, Decision Services>>), which requires Ollama 0.35 or later, are only created when they are configured:
+
+.Example Configuration
+[configuration]
+----
+langchain4j:
+  ollama:
+    base-url: YOUR_URL
+    image-model:
+      model-name: YOUR_IMAGE_MODEL
+    decision-model:
+      model-name: nimble
+----

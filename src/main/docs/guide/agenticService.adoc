@@ -158,6 +158,15 @@ Tests can script the planner with a chat model bean that answers with the agent 
 
 snippet::example.micronaut.agentic.TravelSupervisorAgentTest[source=test]
 
+[[decisionAgents]]
+=== Decision agents
+
+A decision agent answers with a `DecisionModel` instead of a chat model (see <<decisionServices, Decision Services>>), for example to route a request in a workflow. Annotate the method of an agent with both `@Agent` and `@Decide`:
+
+snippet::example.micronaut.agentic.RefundAgent[source=main]
+
+The agent uses the `DecisionModel` bean named by the `named` member of `@AgenticService`, or named after the agent id (here `refund`), otherwise the default one, unless it declares a `@DecisionModelSupplier`. A `ThresholdProvider` bean only applies when it has one of these names.
+
 [[agenticSuppliers]]
 === Supplier methods
 
@@ -191,3 +200,11 @@ NOTE: In Python, a class with a static function compiles to a Java interface onl
 ==== A2A client agents
 
 LangChain4j's `@A2AClientAgent` invokes a remote agent with the https://a2a-protocol.org[Agent2Agent (A2A)] protocol. It requires the `dev.langchain4j:langchain4j-agentic-a2a` dependency, and the URL of the remote agent server is set with the `a2aServerUrl` attribute or returned by a static `@A2AServerUrlSupplier` method without parameters. A static `@A2AClientCustomizer` method can customize the A2A client.
+
+To configure every A2A agent of the application, for example with credentials, declare `A2AClientConfigurator` beans:
+
+snippet::example.micronaut.agentic.RemoteAgentCredentials[source=main]
+
+<1> The headers of the request for the Agent Card.
+<2> The headers of each message.
+<3> The configurator applies to every A2A agent: the context identifies the agent and its URL, so that the credentials are only sent to the server they are meant for.
